@@ -27,7 +27,7 @@ float pageOpacity(vec3 c) {
         if (lo >= -1.5)
             return pageTint;
         float s = c.b / pageKey.b;
-        return s >= 0.75 && isKey(c, pageKey * s) ? pageTint : -1.0;
+        return s >= 0.5 && isKey(c, pageKey * s) ? pageTint : -1.0;
     }
     if (lo < -1.5 || hi > cardRange + 1.5 || hi - lo > 2.0 + 0.6 * hi)
         return -1.0;
