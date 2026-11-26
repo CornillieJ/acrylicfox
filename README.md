@@ -36,7 +36,7 @@ Click the Acrylicfox button in the Firefox toolbar.
 
 | Control | What it does |
 |---|---|
-| Top switch | Glass on or off for all of Firefox |
+| Top switch | Glass on or off for all of Firefox, on every site |
 | Default / This site | **This site** remembers the settings below for the current site only. **Default** drops them and goes back to your defaults |
 | Page glass | Turn page backgrounds into glass |
 | Page | How see-through the page background is (0 is clear, 1 is solid) |
@@ -49,8 +49,14 @@ Click the Acrylicfox button in the Firefox toolbar.
 
 The toolbar icon turns blue on pages where page glass is on.
 
-`acrylicfox status` (or **Acrylicfox** in the Omarchy menu) shows what's
-installed.
+## Turning it off
+
+| How | What you get |
+|---|---|
+| Top switch in the popup | No glass, but Firefox keeps the dark key colours. Quick, no restart |
+| **Acrylicfox** in the Omarchy menu, or `acrylicfox toggle` | Normal Firefox: the glass is removed, the styles leave your profile and the extension stops applying anything. Restart Firefox. Run it again to turn everything back on |
+
+`acrylicfox status` shows what's installed and whether it's on.
 
 ## How it works
 

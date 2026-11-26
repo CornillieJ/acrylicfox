@@ -59,7 +59,11 @@ function set(key, value, commit) {
   else preview();
 }
 
-$("enabled").addEventListener("change", (e) => set("enabled", e.target.checked, true));
+$("enabled").addEventListener("change", (e) => {
+  all.enabled = e.target.checked;
+  render();
+  save();
+});
 $("pageOn").addEventListener("change", (e) => set("pageOn", e.target.checked, true));
 for (const slider of sliders) {
   slider.addEventListener("input", () => set(slider.dataset.key, Number(slider.value), false));

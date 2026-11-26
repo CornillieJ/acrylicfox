@@ -54,8 +54,8 @@ Item {
       "    \"icon\": \"󰈹\",\n" +
       "    \"label\": \"Acrylicfox\",\n" +
       "    \"aliases\": [\"acrylicfox\", \"firefox glass\", \"acrylic firefox\"],\n" +
-      "    \"description\": \"Check the Firefox glass setup\",\n" +
-      "    \"action\": \"" + scriptPath + " status\"\n" +
+      "    \"description\": \"Turn Firefox glass on or off\",\n" +
+      "    \"action\": \"" + scriptPath + " toggle\"\n" +
       "  }\n"
     var newText = head + (hasEntries ? ",\n" : "\n") + block + "}\n"
 

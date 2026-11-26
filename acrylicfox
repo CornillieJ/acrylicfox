@@ -5,6 +5,9 @@
 #   acrylicfox apply JSON       apply settings to every Firefox window (sent by the extension)
 #   acrylicfox sync             apply the last settings again
 #   acrylicfox off              remove the glass from every Firefox window
+#   acrylicfox disable          normal Firefox again: no glass, styles out of the profile
+#   acrylicfox enable           undo disable
+#   acrylicfox toggle           disable or enable
 #   acrylicfox status           show what is installed
 #   acrylicfox uninstall [--yes]  remove the plugin and everything it added
 
@@ -26,6 +29,7 @@ MENU_KEY="trigger.acrylicfox"
 
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/acrylicfox"
 LAST_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/acrylicfox/last.json"
+DISABLED_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/acrylicfox/disabled"
 mkdir -p "$STATE_DIR"
 
 fail() {
@@ -128,7 +132,7 @@ apply() {
   jq -e 'type == "object"' >/dev/null 2>&1 <<<"$json" || fail "apply expects a JSON object"
   mkdir -p "$(dirname "$LAST_FILE")"
   printf '%s\n' "$json" >"$LAST_FILE"
-  if [[ $(jq -r '.enabled // true' <<<"$json") == false ]]; then
+  if [[ -f $DISABLED_FILE || $(jq -r '.enabled // true' <<<"$json") == false ]]; then
     turn_off
     return
   fi
@@ -186,6 +190,7 @@ remove_import() {
 
 setup() {
   local profile changed=0 chrome hosts
+  [[ -f $DISABLED_FILE ]] && return 0
   profile=$(firefox_profile)
   [[ -n $profile && -d $profile ]] || fail "No Firefox profile found. Start Firefox once, then run: acrylicfox setup"
   chrome="$profile/chrome"
@@ -218,11 +223,38 @@ setup() {
   return 0
 }
 
+remove_profile_styles() {
+  local profile
+  profile=$(firefox_profile)
+  [[ -n $profile ]] || return 0
+  remove_import "$profile/chrome/userChrome.css" acrylicfox.css
+  remove_import "$profile/chrome/userContent.css" acrylicfox-content.css
+  rm -f "$profile/chrome/acrylicfox.css" "$profile/chrome/acrylicfox-content.css"
+}
+
+disable() {
+  mkdir -p "$(dirname "$DISABLED_FILE")"
+  touch "$DISABLED_FILE"
+  turn_off
+  remove_profile_styles
+  notify-send "Acrylicfox" "Turned off. Restart Firefox for its normal look." 2>/dev/null
+  echo "Acrylicfox turned off. Restart Firefox for its normal look."
+}
+
+enable() {
+  rm -f "$DISABLED_FILE"
+  setup
+  [[ -f $LAST_FILE && -n $(firefox_windows) ]] && apply "$(<"$LAST_FILE")"
+  notify-send "Acrylicfox" "Turned on. Restart Firefox to load the glass styles." 2>/dev/null
+  echo "Acrylicfox turned on. Restart Firefox to load the glass styles."
+}
+
 status() {
   local profile hosts
   profile=$(firefox_profile)
   hosts=$(native_hosts_dir)
   yesno() { "$@" >/dev/null 2>&1 && echo yes || echo no; }
+  echo "Turned on:           $(yesno test ! -f "$DISABLED_FILE")"
   echo "Firefox profile:     ${profile:-not found}"
   echo "Glass styles:        $(yesno grep -qxF '@import "acrylicfox.css";' "$profile/chrome/userChrome.css")"
   echo "Native host:         $(yesno test -f "$hosts/acrylicfox.json")"
@@ -257,17 +289,10 @@ remove_menu_entry() {
 }
 
 uninstall() {
-  local profile hosts
   omarchy plugin remove "$PLUGIN_ID" "$@" || exit 1
   turn_off
-  profile=$(firefox_profile)
-  if [[ -n $profile ]]; then
-    remove_import "$profile/chrome/userChrome.css" acrylicfox.css
-    remove_import "$profile/chrome/userContent.css" acrylicfox-content.css
-    rm -f "$profile/chrome/acrylicfox.css" "$profile/chrome/acrylicfox-content.css"
-    hosts=$(native_hosts_dir)
-    rm -f "$hosts/acrylicfox.json"
-  fi
+  remove_profile_styles
+  rm -f "$(native_hosts_dir)/acrylicfox.json"
   if [[ -f $HYPR_CONFIG ]]; then
     MARKER=$HYPR_MARKER LINE=$HYPR_LINE perl -0pi -e 's/\n?\Q$ENV{MARKER}\E\n\Q$ENV{LINE}\E\n//' "$HYPR_CONFIG"
   fi
@@ -288,6 +313,9 @@ case "${1:-status}" in
   apply) [[ $# -eq 2 ]] || fail "Usage: acrylicfox apply JSON"; apply "$2" ;;
   sync) sync_last ;;
   off) turn_off ;;
+  disable) disable ;;
+  enable) enable ;;
+  toggle) if [[ -f $DISABLED_FILE ]]; then enable; else disable; fi ;;
   status) notify_status ;;
   uninstall) shift; uninstall "$@" ;;
   *) fail "Unknown command: $1" ;;

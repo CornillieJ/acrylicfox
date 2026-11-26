@@ -1,5 +1,4 @@
 const DEFAULTS = Object.freeze({
-  enabled: true,
   pageOn: false,
   uiTint: 0.5,
   panelTint: 0.8,
@@ -10,12 +9,12 @@ const DEFAULTS = Object.freeze({
 });
 
 async function loadSettings() {
-  const stored = await browser.storage.local.get({ default: {}, sites: {} });
-  return { default: { ...DEFAULTS, ...stored.default }, sites: stored.sites };
+  const stored = await browser.storage.local.get({ enabled: true, default: {}, sites: {} });
+  return { enabled: stored.enabled, default: { ...DEFAULTS, ...stored.default }, sites: stored.sites };
 }
 
 function saveSettings(all) {
-  return browser.storage.local.set({ default: all.default, sites: all.sites });
+  return browser.storage.local.set({ enabled: all.enabled, default: all.default, sites: all.sites });
 }
 
 function hostOf(url) {
@@ -28,5 +27,6 @@ function hostOf(url) {
 }
 
 function effectiveSettings(all, host) {
-  return host && all.sites[host] ? { ...all.default, ...all.sites[host] } : all.default;
+  const scoped = host && all.sites[host] ? { ...all.default, ...all.sites[host] } : all.default;
+  return { ...scoped, enabled: all.enabled };
 }
