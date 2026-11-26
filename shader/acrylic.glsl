@@ -15,6 +15,30 @@ bool isKey(vec3 c, vec3 k) {
     return max(d.r, max(d.g, d.b)) <= 1.5 / 255.0;
 }
 
+// Opacity for a pixel Dark Reader painted as page background, or -1.
+// Dark Reader paints the main background exactly pageKey, darker surfaces as
+// pageKey scaled down a little, and cards a few steps lighter with the same
+// hue, so their channel spread grows with the lift.
+float pageOpacity(vec3 c) {
+    vec3 d = (c - pageKey) * 255.0;
+    float lo = min(d.r, min(d.g, d.b));
+    float hi = max(d.r, max(d.g, d.b));
+    if (hi <= 1.5) {
+        if (lo >= -1.5)
+            return pageTint;
+        float s = c.b / pageKey.b;
+        return s >= 0.75 && isKey(c, pageKey * s) ? pageTint : -1.0;
+    }
+    if (lo < -1.5 || hi > cardRange + 1.5 || hi - lo > 2.0 + 0.6 * hi)
+        return -1.0;
+    return mix(pageTint, cardTint, clamp(hi / max(cardRange, 1.0), 0.0, 1.0));
+}
+
+bool pageAt(vec2 offset) {
+    vec4 c = x_TextureOffset(offset);
+    return c.a >= 0.999 && pageOpacity(c.rgb) >= 0.0;
+}
+
 void windowShader(inout vec4 color) {
     if (color.a < 0.999)
         return;
@@ -28,22 +52,15 @@ void windowShader(inout vec4 color) {
         base = panelKey;
         opacity = panelTint;
     } else if (pageOn > 0.5) {
-        // Dark Reader paints the main page background exactly pageKey, darker
-        // surfaces as pageKey scaled down, and cards a few steps lighter with
-        // the same hue, so their channel spread grows with the lift.
-        vec3 d = (color.rgb - pageKey) * 255.0;
-        float lo = min(d.r, min(d.g, d.b));
-        float hi = max(d.r, max(d.g, d.b));
-        if (hi <= 1.5) {
-            float s = color.b / pageKey.b;
-            if (lo < -1.5 && (s < 0.3 || !isKey(color.rgb, pageKey * s)))
-                return;
-            opacity = pageTint;
-        } else {
-            if (lo < -1.5 || hi > cardRange + 1.5 || hi - lo > 2.0 + 0.6 * hi)
-                return;
-            opacity = mix(pageTint, cardTint, clamp(hi / max(cardRange, 1.0), 0.0, 1.0));
-        }
+        opacity = pageOpacity(color.rgb);
+        if (opacity < 0.0)
+            return;
+        // Backgrounds are flat; a photo or video only hits these colours in
+        // scattered pixels, so a pixel needs most of its neighbours to match.
+        float r = 3.0 * x_MonitorScale;
+        int n = int(pageAt(vec2(r, 0.0))) + int(pageAt(vec2(-r, 0.0))) + int(pageAt(vec2(0.0, r))) + int(pageAt(vec2(0.0, -r)));
+        if (n < 3)
+            return;
         base = color.rgb;
     } else {
         return;
