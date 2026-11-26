@@ -16,22 +16,14 @@ bool isKey(vec3 c, vec3 k) {
 }
 
 // Opacity for a pixel Dark Reader painted as page background, or -1.
-// Dark Reader paints the main background exactly pageKey, darker surfaces as
-// pageKey scaled down a little, and cards a few steps lighter with the same
-// hue, so their channel spread grows with the lift.
+// Dark Reader paints the main background exactly pageKey and derives darker
+// surfaces and lighter cards by scaling it, so only scaled copies count.
 float pageOpacity(vec3 c) {
-    vec3 d = (c - pageKey) * 255.0;
-    float lo = min(d.r, min(d.g, d.b));
-    float hi = max(d.r, max(d.g, d.b));
-    if (hi <= 1.5) {
-        if (lo >= -1.5)
-            return pageTint;
-        float s = c.b / pageKey.b;
-        return s >= 0.5 && isKey(c, pageKey * s) ? pageTint : -1.0;
-    }
-    if (lo < -1.5 || hi > cardRange + 1.5 || hi - lo > 2.0 + 0.6 * hi)
+    float s = c.b / pageKey.b;
+    float lift = cardRange / (pageKey.b * 255.0);
+    if (s < 0.5 || s > 1.0 + lift || !isKey(c, pageKey * s))
         return -1.0;
-    return mix(pageTint, cardTint, clamp(hi / max(cardRange, 1.0), 0.0, 1.0));
+    return mix(pageTint, cardTint, clamp((s - 1.0) / lift, 0.0, 1.0));
 }
 
 bool pageAt(vec2 offset) {
