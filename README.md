@@ -140,12 +140,26 @@ Click the Acrylicfox button in the Firefox toolbar.
 
 The toolbar icon turns blue on pages where page glass is on.
 
+## The Omarchy panel
+
+**Acrylicfox** in the Omarchy menu (or `acrylicfox panel`) opens a small panel:
+
+| Control | What it does |
+|---|---|
+| **On** / **Off** (Space) | Off gives you normal Firefox: the glass is removed, the styles leave your profile and the extension stops applying anything. Restart Firefox after switching. |
+| **Window border** (B) | Keep Firefox's Hyprland border and shadow while it is glass. Off by default, so the glass runs to the window edge. |
+
+Enter or Escape closes it. The same switches work from a terminal:
+`acrylicfox enable`, `acrylicfox disable`, `acrylicfox toggle` and
+`acrylicfox option keepBorder true|false`. Options are kept in
+`~/.config/acrylicfox/options.json`.
+
 ## Turning it off
 
 | How | What you get |
 |---|---|
-| Top switch in the popup | No glass, but Firefox keeps the dark key colours. Quick, no restart |
-| **Acrylicfox** in the Omarchy menu, or `acrylicfox toggle` | Normal Firefox: the glass is removed, the styles leave your profile and the extension stops applying anything. Restart Firefox. Run it again to turn everything back on |
+| Top switch in the Firefox popup | No glass, but Firefox keeps the dark key colours. Quick, no restart |
+| **Off** in the Omarchy panel, or `acrylicfox disable` | Normal Firefox. Restart Firefox. **On** brings everything back |
 
 `acrylicfox status` shows what's installed and whether it's on.
 
@@ -204,7 +218,8 @@ folder in it doesn't move your profiles.
 
 **It removes the window border.** While a Firefox window is glass, its
 Hyprland border and shadow are off, so the glass runs to the window edge.
-Turning the glass off brings back your theme's border.
+Turning the glass off brings back your theme's border. **Window border** in the
+Omarchy panel keeps it.
 
 **The shader is per window, not per tab.** With 2 Firefox windows open, both
 get the settings of the site you're looking at in the focused one.
@@ -252,7 +267,8 @@ window's shader. Acrylicfox applies it again by itself.
 ```
 
 This removes the plugin, the glass, the Hyprland hook lines, the Firefox
-profile changes, the native messaging manifest and the menu entry. Remove the
+profile changes, the native messaging manifest, the menu entry and the options
+file. Remove the
 extension from `about:addons` yourself, and restart Firefox.
 
 ## Files it creates
@@ -261,7 +277,9 @@ extension from `about:addons` yourself, and restart Firefox.
 |---|---|
 | `<profile>/chrome/acrylicfox.css`, `acrylicfox-content.css` | Glass styles |
 | `~/.mozilla/native-messaging-hosts/acrylicfox.json` | Lets the extension start the helper |
+| `~/.config/acrylicfox/options.json` | Options from the Omarchy panel |
 | `~/.local/state/acrylicfox/last.json` | Last applied settings, for re-applying after a reload |
+| `~/.local/state/acrylicfox/disabled` | Present while Acrylicfox is turned off |
 | `$XDG_RUNTIME_DIR/acrylicfox/` | Per-session window state and lock |
 
 ## Building the extension

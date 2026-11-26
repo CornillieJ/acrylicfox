@@ -8,6 +8,8 @@
 #   acrylicfox disable          normal Firefox again: no glass, styles out of the profile
 #   acrylicfox enable           undo disable
 #   acrylicfox toggle           disable or enable
+#   acrylicfox panel            open the on/off and options panel
+#   acrylicfox option NAME VALUE  set an option (keepBorder true|false)
 #   acrylicfox status           show what is installed
 #   acrylicfox uninstall [--yes]  remove the plugin and everything it added
 
@@ -30,6 +32,7 @@ MENU_KEY="trigger.acrylicfox"
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/acrylicfox"
 LAST_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/acrylicfox/last.json"
 DISABLED_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/acrylicfox/disabled"
+OPTIONS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/acrylicfox/options.json"
 mkdir -p "$STATE_DIR"
 
 fail() {
@@ -107,6 +110,36 @@ set_border() {
 hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_shadow\", value = \"$shadow\", window = \"address:$addr\" }))" >/dev/null
 }
 
+option() {
+  jq -r --arg name "$1" --arg fallback "$2" '.[$name] // $fallback | tostring' "$OPTIONS_FILE" 2>/dev/null || echo "$2"
+}
+
+glass_border() {
+  if [[ $(option keepBorder false) == true ]]; then
+    set_border "$1" unset unset
+  else
+    set_border "$1" 0 1
+  fi
+}
+
+set_option() {
+  local name=$1 value=$2 addr
+  [[ $name == keepBorder && ($value == true || $value == false) ]] || fail "Usage: acrylicfox option keepBorder true|false"
+  mkdir -p "$(dirname "$OPTIONS_FILE")"
+  jq -n --slurpfile old <(cat "$OPTIONS_FILE" 2>/dev/null || echo '{}') --arg name "$name" --argjson value "$value" \
+    '($old[0] // {}) + {($name): $value}' >"$OPTIONS_FILE.tmp" && mv "$OPTIONS_FILE.tmp" "$OPTIONS_FILE"
+  while read -r addr; do
+    [[ -n $addr && -f $STATE_DIR/$addr ]] && glass_border "$addr"
+  done < <(firefox_windows)
+}
+
+open_panel() {
+  local payload
+  payload=$(jq -nc --argjson enabled "$([[ -f $DISABLED_FILE ]] && echo false || echo true)" \
+    --argjson keepBorder "$(option keepBorder false)" '{enabled: $enabled, keepBorder: $keepBorder}')
+  omarchy-shell -q shell summon "$PLUGIN_ID" "$payload"
+}
+
 turn_off() {
   hyprctl plugin list | grep -q "Hypr-DarkWindow" || return 0
   local addr
@@ -132,7 +165,7 @@ turn_on() {
     [[ -f $STATE_DIR/$addr && $(<"$STATE_DIR/$addr") == "$args" ]] && continue
     dispatch "$addr" "$args" || continue
     hyprctl eval "hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_blur\", value = \"0\", window = \"address:$addr\" }))" >/dev/null
-    set_border "$addr" 0 1
+    glass_border "$addr"
     echo "$args" >"$STATE_DIR/$addr"
   done < <(firefox_windows)
 }
@@ -307,7 +340,7 @@ uninstall() {
     MARKER=$HYPR_MARKER LINE=$HYPR_LINE perl -0pi -e 's/\n?\Q$ENV{MARKER}\E\n\Q$ENV{LINE}\E\n//' "$HYPR_CONFIG"
   fi
   remove_menu_entry
-  rm -rf "$STATE_DIR" "$(dirname "$LAST_FILE")"
+  rm -rf "$STATE_DIR" "$(dirname "$LAST_FILE")" "$(dirname "$OPTIONS_FILE")"
   echo "Acrylicfox uninstalled. Remove the Firefox extension from about:addons, and restart Firefox."
 }
 
@@ -325,6 +358,8 @@ case "${1:-status}" in
   off) turn_off ;;
   disable) disable ;;
   enable) enable ;;
+  panel) open_panel ;;
+  option) set_option "${2:-}" "${3:-}" ;;
   toggle) if [[ -f $DISABLED_FILE ]]; then enable; else disable; fi ;;
   status) notify_status ;;
   uninstall) shift; uninstall "$@" ;;
