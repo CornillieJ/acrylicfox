@@ -30,6 +30,12 @@ Page glass also needs [Dark Reader](https://darkreader.org/). In Dark Reader:
 
 Firefox's own interface works without Dark Reader.
 
+Dynamic keeps cards and panels as slightly more solid glass. If a site with its
+own dark theme (YouTube, for example) keeps a solid background, either switch
+that site to its light theme or use Dark Reader's **Static** mode with the same
+background colour. Static paints every background exactly `#120e16`, so nearly
+everything turns to glass, at the cost of the card shading.
+
 ## Use
 
 Click the Acrylicfox button in the Firefox toolbar.
