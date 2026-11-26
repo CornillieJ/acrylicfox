@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+import os
+import struct
+import subprocess
+import sys
+import threading
+
+CLI = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "acrylicfox")
+
+latest = None
+closed = False
+cond = threading.Condition()
+
+
+def read_messages():
+    global latest, closed
+    stdin = sys.stdin.buffer
+    while True:
+        header = stdin.read(4)
+        if len(header) < 4:
+            break
+        (length,) = struct.unpack("@I", header)
+        body = stdin.read(length)
+        with cond:
+            latest = body.decode("utf-8")
+            cond.notify()
+    with cond:
+        closed = True
+        cond.notify()
+
+
+# Slider drags send faster than hyprctl can apply; only the newest message
+# matters, so older ones that piled up meanwhile are dropped.
+threading.Thread(target=read_messages, daemon=True).start()
+while True:
+    with cond:
+        while latest is None and not closed:
+            cond.wait()
+        if latest is None:
+            break
+        message, latest = latest, None
+    subprocess.run([CLI, "apply", message], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

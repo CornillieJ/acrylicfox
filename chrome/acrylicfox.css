@@ -1,0 +1,53 @@
+/* Acrylicfox. The shader turns these exact colours into glass, so they must
+   stay exact: no transparency, gradients or images on top of them. */
+
+:root {
+  --acrylicfox-ui: rgb(12, 13, 19);
+  --acrylicfox-panel: rgb(8, 9, 14);
+
+  --toolbar-bgcolor: var(--acrylicfox-ui) !important;
+  --toolbar-color: rgb(225, 227, 235) !important;
+  --lwt-accent-color: var(--acrylicfox-ui) !important;
+  --lwt-accent-color-inactive: var(--acrylicfox-ui) !important;
+  --tabpanel-background-color: var(--acrylicfox-ui) !important;
+  --sidebar-background-color: var(--acrylicfox-ui) !important;
+  --toolbar-field-background-color: var(--acrylicfox-panel) !important;
+  --toolbar-field-focus-background-color: var(--acrylicfox-panel) !important;
+
+  --panel-background-color: var(--acrylicfox-panel) !important;
+  --arrowpanel-background: var(--acrylicfox-panel) !important;
+  --menu-background-color: var(--acrylicfox-panel) !important;
+  --panel-border-color: var(--acrylicfox-panel) !important;
+  --arrowpanel-border-color: var(--acrylicfox-panel) !important;
+  --menu-border-color: var(--acrylicfox-panel) !important;
+  --panel-box-shadow: none !important;
+}
+
+#navigator-toolbox,
+#titlebar,
+#TabsToolbar,
+#nav-bar,
+#PersonalToolbar,
+#toolbar-menubar,
+#sidebar-main,
+#sidebar-box,
+#sidebar-header,
+#browser,
+#tabbrowser-tabbox,
+#tabbrowser-tabpanels,
+.browserStack,
+findbar {
+  background-color: var(--acrylicfox-ui) !important;
+  background-image: none !important;
+}
+
+#navigator-toolbox {
+  border-bottom-color: transparent !important;
+}
+
+#urlbar-background,
+#searchbar,
+.urlbarView {
+  background-color: var(--acrylicfox-panel) !important;
+  background-image: none !important;
+}

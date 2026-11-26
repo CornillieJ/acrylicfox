@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <span class="title">Acrylicfox</span>
+    <label class="switch" title="Glass on or off">
+      <input type="checkbox" id="enabled">
+      <span></span>
+    </label>
+  </header>
+
+  <div class="scope" role="radiogroup" aria-label="Settings apply to">
+    <button type="button" id="scope-default" role="radio">Default</button>
+    <button type="button" id="scope-site" role="radio">This site</button>
+  </div>
+  <p class="host" id="host"></p>
+
+  <div class="row toggle">
+    <span>Page glass</span>
+    <label class="switch" title="Make page backgrounds glass (needs Dark Reader)">
+      <input type="checkbox" id="pageOn">
+      <span></span>
+    </label>
+  </div>
+
+  <div class="sliders">
+    <label class="row page"><span>Page</span><input type="range" min="0" max="1" step="0.01" data-key="pageTint"><output></output></label>
+    <label class="row page"><span>Cards</span><input type="range" min="0" max="1" step="0.01" data-key="cardTint"><output></output></label>
+    <label class="row"><span>Toolbar</span><input type="range" min="0" max="1" step="0.01" data-key="uiTint"><output></output></label>
+    <label class="row"><span>Menus</span><input type="range" min="0" max="1" step="0.01" data-key="panelTint"><output></output></label>
+    <label class="row"><span>Frost</span><input type="range" min="0" max="1" step="0.01" data-key="frost"><output></output></label>
+    <label class="row"><span>Grain</span><input type="range" min="0" max="1" step="0.01" data-key="grain"><output></output></label>
+  </div>
+
+  <footer>
+    <button type="button" id="reset">Reset</button>
+  </footer>
+
+  <script src="settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

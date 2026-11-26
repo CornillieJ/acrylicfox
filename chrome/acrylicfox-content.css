@@ -1,0 +1,6 @@
+/* Acrylicfox: Dark Reader skips Firefox's own pages, so they get the page key here. */
+@-moz-document url("about:blank"), url-prefix("about:newtab"), url-prefix("about:home"), url-prefix("about:privatebrowsing") {
+  html, body {
+    background-color: rgb(18, 14, 22) !important;
+  }
+}

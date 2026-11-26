@@ -1,0 +1,294 @@
+#!/usr/bin/env bash
+# Frosted glass Firefox through the Hypr-DarkWindow plugin (built by Alpha Black).
+#
+#   acrylicfox setup            install the Firefox styles, native host and Hyprland hook
+#   acrylicfox apply JSON       apply settings to every Firefox window (sent by the extension)
+#   acrylicfox sync             apply the last settings again
+#   acrylicfox off              remove the glass from every Firefox window
+#   acrylicfox status           show what is installed
+#   acrylicfox uninstall [--yes]  remove the plugin and everything it added
+
+set -uo pipefail
+
+PLUGIN_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+PLUGIN_ID=$(jq -r '.id // "jeffrey.acrylicfox"' "$PLUGIN_DIR/manifest.json" 2>/dev/null)
+EXTENSION_ID="acrylicfox@cornilliej.github.io"
+RELEASES_URL="https://github.com/CornillieJ/acrylicfox/releases/latest"
+ALPHA_BLACK_URL="https://github.com/CornillieJ/omarchy-alpha-black.git"
+
+DARKWINDOW_SO="${XDG_DATA_HOME:-$HOME/.local/share}/hypr-darkwindow/out/hypr-darkwindow.so"
+ALPHA_BLACK="$HOME/.config/omarchy/plugins/jeffrey.alpha-black/alpha-black"
+HYPR_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua"
+HYPR_MARKER="-- acrylicfox: registers the Firefox glass shader"
+HYPR_LINE="pcall(dofile, os.getenv(\"HOME\") .. \"/.config/omarchy/plugins/$PLUGIN_ID/hypr/acrylicfox.lua\")"
+MENU_FILE="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
+MENU_KEY="trigger.acrylicfox"
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/acrylicfox"
+LAST_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/acrylicfox/last.json"
+mkdir -p "$STATE_DIR"
+
+fail() {
+  notify-send -u critical "Acrylicfox" "$1" 2>/dev/null
+  echo "acrylicfox: $1" >&2
+  exit 1
+}
+
+firefox_windows() {
+  hyprctl clients -j | jq -r '.[] | select(.class == "firefox") | .address'
+}
+
+ensure_darkwindow() {
+  hyprctl plugin list | grep -q "Hypr-DarkWindow" && return
+  [[ -f $DARKWINDOW_SO || -x $ALPHA_BLACK ]] || fail "Acrylicfox needs Alpha Black: omarchy plugin add $ALPHA_BLACK_URL --enable"
+  # Alpha Black builds and loads Hypr-DarkWindow before it reads its arguments,
+  # and with none it changes no window.
+  [[ -f $DARKWINDOW_SO ]] || "$ALPHA_BLACK" release-others >/dev/null 2>&1
+  hyprctl plugin list | grep -q "Hypr-DarkWindow" && return
+  [[ -f $DARKWINDOW_SO ]] || fail "Hypr-DarkWindow isn't built yet. Run Alpha Black once to build it."
+  hyprctl plugin load "$DARKWINDOW_SO" >/dev/null || fail "Failed to load Hypr-DarkWindow"
+  hyprctl reload >/dev/null
+}
+
+# Omarchy keeps blur off unless a Glassy toggle is on, and every config reload
+# turns it off again, taking Frost with it.
+ensure_blur() {
+  awk -v f="$1" 'BEGIN { exit !(f > 0) }' || return 0
+  [[ $(hyprctl getoption decoration:blur:enabled -j | jq -r .bool) == true ]] && return
+  hyprctl eval 'hl.config({ decoration = { blur = { enabled = true } } })' >/dev/null
+}
+
+shade() {
+  hyprctl eval "hl.dispatch(hl.plugin.darkwindow.dsp_shade({ shader = \"foxAcrylic\", args = \"$2\", window = \"address:$1\" }))"
+}
+
+# The plugin toggles a shader off when the identical args are dispatched again,
+# so the last args per window are kept and identical requests are skipped.
+dispatch() {
+  local addr=$1 args=$2 out
+  out=$(shade "$addr" "$args")
+  if [[ $out == *"Unknown .from shader"* || $out == *"nknown shader"* ]]; then
+    grep -qF -- "$HYPR_MARKER" "$HYPR_CONFIG" 2>/dev/null || fail "The Hyprland hook is missing. Run: acrylicfox setup"
+    hyprctl reload >/dev/null
+    out=$(shade "$addr" "$args")
+  fi
+  [[ $out == ok ]] && return 0
+  firefox_windows | grep -qx "$addr" && fail "Couldn't apply the shader: $out"
+  return 1
+}
+
+prune_state() {
+  local live f
+  live=$(hyprctl clients -j | jq -r '.[].address')
+  for f in "$STATE_DIR"/0x*; do
+    [[ -e $f ]] || continue
+    grep -qx "${f##*/}" <<<"$live" || rm -f -- "$f"
+  done
+}
+
+forget_after_reload() {
+  local stamp="$STATE_DIR/config-load" seen="$STATE_DIR/config-load.seen"
+  [[ -f $stamp ]] || return 0
+  if ! cmp -s "$stamp" "$seen"; then
+    rm -f -- "$STATE_DIR"/0x*
+    cp "$stamp" "$seen"
+  fi
+}
+
+turn_off() {
+  hyprctl plugin list | grep -q "Hypr-DarkWindow" || return 0
+  local addr
+  while read -r addr; do
+    [[ -n $addr && -f $STATE_DIR/$addr ]] || continue
+    dispatch "$addr" "$(<"$STATE_DIR/$addr")"
+    rm -f -- "$STATE_DIR/$addr"
+  done < <(firefox_windows)
+}
+
+shader_args() {
+  jq -r '"uiTint=\(.uiTint // 0.5) panelTint=\(.panelTint // 0.8) pageTint=\(.pageTint // 0.6) cardTint=\(.cardTint // 0.85) pageOn=\(if .pageOn then 1 else 0 end) grain=\(.grain // 0.5) .blur_amount=\(.frost // 0.75)"' <<<"$1" |
+    awk '{ for (i = 1; i <= NF; i++) { split($i, kv, "="); printf "%s%s=%.2f", (i > 1 ? " " : ""), kv[1], kv[2] } }'
+}
+
+turn_on() {
+  local args=$1 frost=$2 addr
+  ensure_darkwindow
+  ensure_blur "$frost"
+  while read -r addr; do
+    [[ -n $addr ]] || continue
+    [[ -f $STATE_DIR/$addr && $(<"$STATE_DIR/$addr") == "$args" ]] && continue
+    dispatch "$addr" "$args" || continue
+    hyprctl eval "hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_blur\", value = \"0\", window = \"address:$addr\" }))" >/dev/null
+    echo "$args" >"$STATE_DIR/$addr"
+  done < <(firefox_windows)
+}
+
+apply() {
+  local json=$1
+  jq -e 'type == "object"' >/dev/null 2>&1 <<<"$json" || fail "apply expects a JSON object"
+  mkdir -p "$(dirname "$LAST_FILE")"
+  printf '%s\n' "$json" >"$LAST_FILE"
+  if [[ $(jq -r '.enabled // true' <<<"$json") == false ]]; then
+    turn_off
+    return
+  fi
+  turn_on "$(shader_args "$json")" "$(jq -r '.frost // 0.75' <<<"$json")"
+}
+
+sync_last() {
+  [[ -f $LAST_FILE ]] || return 0
+  # Called from the Hyprland hook while the config is still being read.
+  sleep 1
+  [[ -n $(firefox_windows) ]] || return 0
+  apply "$(<"$LAST_FILE")"
+}
+
+# Firefox reads profiles.ini's [Install…] Default= first, the Default=1 profile otherwise.
+firefox_profile() {
+  [[ -n ${ACRYLICFOX_PROFILE:-} ]] && { echo "$ACRYLICFOX_PROFILE"; return; }
+  local base ini path
+  for base in "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox" "$HOME/.mozilla/firefox"; do
+    ini="$base/profiles.ini"
+    [[ -f $ini ]] || continue
+    path=$(awk -F= '/^\[Install/ { s = 1; next } /^\[/ { s = 0 } s && $1 == "Default" { print $2; exit }' "$ini")
+    [[ -n $path ]] || path=$(awk -F= '/^\[/ { p = "" } $1 == "Path" { p = $2 } $1 == "Default" && $2 == "1" && p { print p; exit }' "$ini")
+    [[ -n $path ]] || continue
+    [[ $path == /* ]] && echo "$path" || echo "$base/$path"
+    return
+  done
+}
+
+# Firefox reads user native messaging manifests from ~/.mozilla even when its
+# profiles live under ~/.config/mozilla; only ~/.mozilla/firefox moves profiles.
+native_hosts_dir() {
+  echo "$HOME/.mozilla/native-messaging-hosts"
+}
+
+# Prepends `@import "NAME";` once; Firefox ignores an @import after any other rule.
+add_import() {
+  local file=$1 name=$2 line
+  line="@import \"$name\";"
+  [[ -f $file ]] && grep -qxF "$line" "$file" && return 1
+  {
+    echo "$line"
+    if [[ -f $file ]]; then cat "$file"; fi
+  } >"$file.acrylicfox.tmp"
+  mv "$file.acrylicfox.tmp" "$file"
+}
+
+remove_import() {
+  local file=$1 name=$2
+  [[ -f $file ]] || return 0
+  grep -vxF "@import \"$name\";" "$file" >"$file.acrylicfox.tmp"
+  mv "$file.acrylicfox.tmp" "$file"
+  [[ -s $file ]] || rm -f "$file"
+}
+
+setup() {
+  local profile changed=0 chrome hosts
+  profile=$(firefox_profile)
+  [[ -n $profile && -d $profile ]] || fail "No Firefox profile found. Start Firefox once, then run: acrylicfox setup"
+  chrome="$profile/chrome"
+  mkdir -p "$chrome"
+
+  # Copied, not linked: Firefox skips chrome files that resolve outside the profile.
+  for f in acrylicfox.css acrylicfox-content.css; do
+    cmp -s "$PLUGIN_DIR/chrome/$f" "$chrome/$f" || { cp "$PLUGIN_DIR/chrome/$f" "$chrome/$f"; changed=1; }
+  done
+  add_import "$chrome/userChrome.css" acrylicfox.css && changed=1
+  add_import "$chrome/userContent.css" acrylicfox-content.css && changed=1
+  if ! grep -qs 'toolkit.legacyUserProfileCustomizations.stylesheets", true' "$profile/user.js"; then
+    echo 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' >>"$profile/user.js"
+    changed=1
+  fi
+
+  hosts=$(native_hosts_dir)
+  mkdir -p "$hosts"
+  jq -n --arg path "$PLUGIN_DIR/native-host/acrylicfox-host" --arg ext "$EXTENSION_ID" \
+    '{name: "acrylicfox", description: "Acrylicfox: applies the glass shader", path: $path, type: "stdio", allowed_extensions: [$ext]}' \
+    >"$hosts/acrylicfox.json"
+
+  if [[ -f $HYPR_CONFIG ]] && ! grep -qF -- "$HYPR_MARKER" "$HYPR_CONFIG"; then
+    printf '\n%s\n%s\n' "$HYPR_MARKER" "$HYPR_LINE" >>"$HYPR_CONFIG"
+  fi
+
+  if ((changed)); then
+    notify-send "Acrylicfox" "Restart Firefox to load the glass styles. Get the extension from $RELEASES_URL" 2>/dev/null
+  fi
+  return 0
+}
+
+status() {
+  local profile hosts
+  profile=$(firefox_profile)
+  hosts=$(native_hosts_dir)
+  yesno() { "$@" >/dev/null 2>&1 && echo yes || echo no; }
+  echo "Firefox profile:     ${profile:-not found}"
+  echo "Glass styles:        $(yesno grep -qxF '@import "acrylicfox.css";' "$profile/chrome/userChrome.css")"
+  echo "Native host:         $(yesno test -f "$hosts/acrylicfox.json")"
+  echo "Hyprland hook:       $(yesno grep -qF -- "$HYPR_MARKER" "$HYPR_CONFIG")"
+  echo "Alpha Black:         $(yesno test -x "$ALPHA_BLACK")"
+  echo "Hypr-DarkWindow:     $(yesno bash -c 'hyprctl plugin list | grep -q Hypr-DarkWindow')"
+  echo "Last settings:       $(cat "$LAST_FILE" 2>/dev/null || echo none)"
+}
+
+notify_status() {
+  local text
+  text=$(status)
+  echo "$text"
+  notify-send "Acrylicfox" "$text" 2>/dev/null
+}
+
+remove_menu_entry() {
+  [[ -f $MENU_FILE ]] && grep -q "\"$MENU_KEY\"" "$MENU_FILE" || return 0
+  local backup
+  backup=$(mktemp)
+  cp "$MENU_FILE" "$backup"
+  perl -0pi -e '
+    s/,\s*"\Q'"$MENU_KEY"'\E"\s*:\s*\{[^{}]*\}//s or
+    s/"\Q'"$MENU_KEY"'\E"\s*:\s*\{[^{}]*\}\s*,?//s;
+    s/\n[ \t]*\n(\}\s*)\z/\n$1/
+  ' "$MENU_FILE"
+  if ! sed -E '/^\s*\/\//d' "$MENU_FILE" | perl -0pe 's/,(\s*[}\]])/$1/g' | jq -e . >/dev/null 2>&1; then
+    cp "$backup" "$MENU_FILE"
+    echo "Couldn't remove the \"$MENU_KEY\" entry from $MENU_FILE cleanly; remove it by hand." >&2
+  fi
+  rm -f "$backup"
+}
+
+uninstall() {
+  local profile hosts
+  omarchy plugin remove "$PLUGIN_ID" "$@" || exit 1
+  turn_off
+  profile=$(firefox_profile)
+  if [[ -n $profile ]]; then
+    remove_import "$profile/chrome/userChrome.css" acrylicfox.css
+    remove_import "$profile/chrome/userContent.css" acrylicfox-content.css
+    rm -f "$profile/chrome/acrylicfox.css" "$profile/chrome/acrylicfox-content.css"
+    hosts=$(native_hosts_dir)
+    rm -f "$hosts/acrylicfox.json"
+  fi
+  if [[ -f $HYPR_CONFIG ]]; then
+    MARKER=$HYPR_MARKER LINE=$HYPR_LINE perl -0pi -e 's/\n?\Q$ENV{MARKER}\E\n\Q$ENV{LINE}\E\n//' "$HYPR_CONFIG"
+  fi
+  remove_menu_entry
+  rm -rf "$STATE_DIR" "$(dirname "$LAST_FILE")"
+  echo "Acrylicfox uninstalled. Remove the Firefox extension from about:addons, and restart Firefox."
+}
+
+# Slider drags send many applies in a row; serialize them so state reads,
+# writes and dispatches can't interleave.
+exec 9>"$STATE_DIR/lock"
+flock 9
+
+forget_after_reload
+prune_state
+case "${1:-status}" in
+  setup) setup ;;
+  apply) [[ $# -eq 2 ]] || fail "Usage: acrylicfox apply JSON"; apply "$2" ;;
+  sync) sync_last ;;
+  off) turn_off ;;
+  status) notify_status ;;
+  uninstall) shift; uninstall "$@" ;;
+  *) fail "Unknown command: $1" ;;
+esac

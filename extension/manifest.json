@@ -1,0 +1,29 @@
+{
+  "manifest_version": 2,
+  "name": "Acrylicfox",
+  "version": "0.1.0",
+  "description": "Frosted glass Firefox on Omarchy, with optional glass page backgrounds. Needs the Acrylicfox Omarchy plugin.",
+  "homepage_url": "https://github.com/CornillieJ/acrylicfox",
+  "icons": {
+    "48": "icons/glass.svg",
+    "96": "icons/glass.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "acrylicfox@cornilliej.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": ["nativeMessaging", "tabs", "storage"],
+  "background": {
+    "scripts": ["settings.js", "background.js"]
+  },
+  "browser_action": {
+    "default_title": "Acrylicfox",
+    "default_popup": "popup.html",
+    "default_icon": "icons/glass.svg"
+  }
+}
