@@ -99,12 +99,21 @@ forget_after_reload() {
   fi
 }
 
+# "unset" drops the override and brings back the theme's border. The shadow
+# goes with it, otherwise its outline still traces the old border.
+set_border() {
+  local addr=$1 size=$2 shadow=$3
+  hyprctl eval "hl.dispatch(hl.dsp.window.set_prop({ prop = \"border_size\", value = \"$size\", window = \"address:$addr\" }))
+hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_shadow\", value = \"$shadow\", window = \"address:$addr\" }))" >/dev/null
+}
+
 turn_off() {
   hyprctl plugin list | grep -q "Hypr-DarkWindow" || return 0
   local addr
   while read -r addr; do
     [[ -n $addr && -f $STATE_DIR/$addr ]] || continue
     dispatch "$addr" "$(<"$STATE_DIR/$addr")"
+    set_border "$addr" unset unset
     rm -f -- "$STATE_DIR/$addr"
   done < <(firefox_windows)
 }
@@ -123,6 +132,7 @@ turn_on() {
     [[ -f $STATE_DIR/$addr && $(<"$STATE_DIR/$addr") == "$args" ]] && continue
     dispatch "$addr" "$args" || continue
     hyprctl eval "hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_blur\", value = \"0\", window = \"address:$addr\" }))" >/dev/null
+    set_border "$addr" 0 1
     echo "$args" >"$STATE_DIR/$addr"
   done < <(firefox_windows)
 }
