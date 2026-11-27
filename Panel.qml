@@ -22,6 +22,8 @@ Item {
   property bool enabled: true
   property bool keepBorder: false
   property bool changedPower: false
+  property bool glassOn: true
+  property bool appliedEnabled: true
 
   property color background: Color.menu.background
   property color foreground: Color.menu.text
@@ -38,6 +40,8 @@ Item {
     var args = {}
     try { args = JSON.parse(payload || "{}") || {} } catch (e) { args = {} }
     root.enabled = args.enabled !== false
+    root.appliedEnabled = root.enabled
+    root.glassOn = args.glassOn !== false
     root.keepBorder = args.keepBorder === true
     root.changedPower = false
     root.opened = true
@@ -67,7 +71,16 @@ Item {
     if (root.enabled === value) return
     root.enabled = value
     root.changedPower = true
-    root.run([value ? "enable" : "disable"])
+    root.syncPower()
+  }
+
+  // Enable and disable each take a moment; running them one at a time and
+  // always ending on the last choice keeps quick presses from landing out of order.
+  function syncPower() {
+    if (powerProc.running || root.appliedEnabled === root.enabled) return
+    root.appliedEnabled = root.enabled
+    powerProc.command = [root.script, root.enabled ? "enable" : "disable"]
+    powerProc.running = true
   }
 
   function setKeepBorder(value) {
@@ -142,6 +155,11 @@ Item {
     id: setupProc
     command: [root.script, "setup"]
     stderr: StdioCollector { onStreamFinished: if (text) console.warn("acrylicfox:", text.trim()) }
+  }
+
+  Process {
+    id: powerProc
+    onExited: root.syncPower()
   }
 
   Component {
@@ -224,7 +242,9 @@ Item {
             wrapMode: Text.WordWrap
             text: root.changedPower
               ? "Restart Firefox to see the change."
-              : (root.enabled ? "Firefox glass is on." : "Firefox looks normal.")
+              : (!root.enabled ? "Firefox looks normal."
+                : root.glassOn ? "Firefox glass is on."
+                : "On, but the glass is switched off in the Acrylicfox button in Firefox.")
             color: root.foreground
             opacity: 0.6
             font.family: root.fontFamily

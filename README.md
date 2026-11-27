@@ -20,6 +20,13 @@ omarchy plugin add https://github.com/CornillieJ/omarchy-alpha-black.git --enabl
 omarchy plugin add https://github.com/CornillieJ/acrylicfox.git --enable
 ```
 
+If the Omarchy shell was already running, restart it once so it picks up the
+new plugin (without that, the Acrylicfox panel doesn't open):
+
+```bash
+omarchy restart shell
+```
+
 Enabling Acrylicfox runs `acrylicfox setup` by itself. It adds the glass styles
 to your default Firefox profile, the native messaging helper and the Hyprland
 hook (see [What's unusual in here](#whats-unusual-in-here)). You can run it
@@ -161,6 +168,9 @@ Enter or Escape closes it. The same switches work from a terminal:
 | Top switch in the Firefox popup | No glass, but Firefox keeps the dark key colours. Quick, no restart |
 | **Off** in the Omarchy panel, or `acrylicfox disable` | Normal Firefox. Restart Firefox. **On** brings everything back |
 
+Glass needs both switches on. When the popup switch is off, the Omarchy
+panel says so.
+
 `acrylicfox status` shows what's installed and whether it's on.
 
 ## How it works
@@ -255,17 +265,25 @@ extension's own custom CSS setting, and they become glass like the toolbar.
 Sidebery settings > **Styles editor** > **Sidebar**, paste:
 
 ```css
+#root.root {--ctx-menu-bg: #0c0d13;}
+#root.root {--popup-bg: #0c0d13;}
+#root.root {--tabs-normal-bg: #0c0d12;}
+
 #root.root {
-  --s-frame-bg: rgb(12, 13, 19) !important;
-  --s-toolbar-bg: rgb(12, 13, 19) !important;
-  --s-popup-bg: rgb(8, 9, 14) !important;
+  --s-frame-bg: #0c0d13 !important;
+  --s-toolbar-bg: #0c0d13 !important;
+  --s-popup-bg: #08090e !important;
 }
 html, body {
-  background-color: rgb(12, 13, 19) !important;
+  background-color: #0c0d13 !important;
+  text-shadow: 1px 1px 1px black;
 }
 ```
 
-The active tab keeps Sidebery's own highlight, so it stays a little solid.
+`#0c0d13` is the interface key, so the sidebar turns to glass. Tabs use
+`#0c0d12`, 1 step off the key, so they stay a little solid and their titles
+are easier to read. The text shadow helps with that too. The active tab
+keeps Sidebery's own highlight.
 
 </details>
 

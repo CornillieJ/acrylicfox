@@ -111,7 +111,7 @@ hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_shadow\", value = \"$shadow\", 
 }
 
 option() {
-  jq -r --arg name "$1" --arg fallback "$2" '.[$name] // $fallback | tostring' "$OPTIONS_FILE" 2>/dev/null || echo "$2"
+  jq -r --arg name "$1" --arg fallback "$2" 'if has($name) then .[$name] else $fallback end | tostring' "$OPTIONS_FILE" 2>/dev/null || echo "$2"
 }
 
 glass_border() {
@@ -136,7 +136,8 @@ set_option() {
 open_panel() {
   local payload
   payload=$(jq -nc --argjson enabled "$([[ -f $DISABLED_FILE ]] && echo false || echo true)" \
-    --argjson keepBorder "$(option keepBorder false)" '{enabled: $enabled, keepBorder: $keepBorder}')
+    --argjson glassOn "$(jq -r '.enabled != false' "$LAST_FILE" 2>/dev/null || echo true)" \
+    --argjson keepBorder "$(option keepBorder false)" '{enabled: $enabled, glassOn: $glassOn, keepBorder: $keepBorder}')
   omarchy-shell -q shell summon "$PLUGIN_ID" "$payload"
 }
 
@@ -175,7 +176,7 @@ apply() {
   jq -e 'type == "object"' >/dev/null 2>&1 <<<"$json" || fail "apply expects a JSON object"
   mkdir -p "$(dirname "$LAST_FILE")"
   printf '%s\n' "$json" >"$LAST_FILE"
-  if [[ -f $DISABLED_FILE || $(jq -r '.enabled // true' <<<"$json") == false ]]; then
+  if [[ -f $DISABLED_FILE || $(jq -r '.enabled != false' <<<"$json") == false ]]; then
     turn_off
     return
   fi
@@ -260,7 +261,7 @@ setup() {
     printf '\n%s\n%s\n' "$HYPR_MARKER" "$HYPR_LINE" >>"$HYPR_CONFIG"
   fi
 
-  if ((changed)); then
+  if ((changed)) && [[ -z ${QUIET:-} ]]; then
     notify-send "Acrylicfox" "Restart Firefox to load the glass styles. Get the extension from $RELEASES_URL" 2>/dev/null
   fi
   return 0
@@ -286,7 +287,7 @@ disable() {
 
 enable() {
   rm -f "$DISABLED_FILE"
-  setup
+  QUIET=1 setup
   [[ -f $LAST_FILE && -n $(firefox_windows) ]] && apply "$(<"$LAST_FILE")"
   notify-send "Acrylicfox" "Turned on. Restart Firefox to load the glass styles." 2>/dev/null
   echo "Acrylicfox turned on. Restart Firefox to load the glass styles."
