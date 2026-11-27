@@ -22,6 +22,7 @@ hl.plugin.darkwindow.load_shader("foxAcrylic", {
     pageOn = 0,
     grain = 0.5,
     minSize = 3,
+    shades = 1,
   },
 })
 

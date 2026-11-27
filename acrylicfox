@@ -163,7 +163,7 @@ turn_off() {
 }
 
 shader_args() {
-  jq -r '"uiTint=\(.uiTint // 0.5) panelTint=\(.panelTint // 0.8) pageTint=\(.pageTint // 0.6) cardTint=\(.cardTint // 0.85) pageOn=\(if .pageOn then 1 else 0 end) grain=\(.grain // 0.5) minSize=\(.minSize // 3) .blur_amount=\(.frost // 0.75)"' <<<"$1" |
+  jq -r '"uiTint=\(.uiTint // 0.5) panelTint=\(.panelTint // 0.8) pageTint=\(.pageTint // 0.6) cardTint=\(.cardTint // 0.85) pageOn=\(if .pageOn then 1 else 0 end) grain=\(.grain // 0.5) minSize=\(.minSize // 3) shades=\(.shades // 1) .blur_amount=\(.frost // 0.75)"' <<<"$1" |
     awk '{ for (i = 1; i <= NF; i++) { split($i, kv, "="); printf "%s%s=%.2f", (i > 1 ? " " : ""), kv[1], kv[2] } }'
 }
 

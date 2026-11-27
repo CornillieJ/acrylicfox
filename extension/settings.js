@@ -7,6 +7,7 @@ const DEFAULTS = Object.freeze({
   frost: 0.75,
   grain: 0.5,
   minSize: 3,
+  shades: 1,
 });
 
 async function loadSettings() {

@@ -9,6 +9,7 @@ uniform float cardRange;
 uniform float pageOn;
 uniform float grain;
 uniform float minSize;
+uniform float shades;
 
 // A step and a half of slack: Firefox blends faint overlays (hover, separators) into a block.
 bool isKey(vec3 c, vec3 k) {
@@ -19,10 +20,15 @@ bool isKey(vec3 c, vec3 k) {
 // Opacity for a pixel Dark Reader painted as page background, or -1.
 // Dark Reader paints the main background exactly pageKey and derives darker
 // surfaces and lighter cards by scaling it, so only scaled copies count.
+// `shades` narrows the accepted range towards the key itself, for videos and
+// photos whose dark tones fall on the same line.
 float pageOpacity(vec3 c) {
     float s = c.b / pageKey.b;
-    float lift = cardRange / (pageKey.b * 255.0);
-    if (s < 0.5 || s > 1.0 + lift || !isKey(c, pageKey * s))
+    float step = 1.0 / (pageKey.b * 255.0);
+    float lift = cardRange * step;
+    float below = max(0.5 * shades, step);
+    float above = max(lift * shades, step);
+    if (s < 1.0 - below || s > 1.0 + above || !isKey(c, pageKey * s))
         return -1.0;
     return mix(pageTint, cardTint, clamp((s - 1.0) / lift, 0.0, 1.0));
 }

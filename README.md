@@ -142,6 +142,7 @@ Click the Acrylicfox button in the Firefox toolbar.
 | Toolbar | Same, for tabs, toolbar and sidebar |
 | Menus | Same, for menus, popups and the address bar |
 | Min size | Page areas smaller than this (in pixels) stay solid, so stray pixels in photos and videos don't turn to glass. Higher also leaves a thin solid edge around text. 0 turns the check off |
+| Shades | How far from the page colour a shade may be and still count as page. Lower keeps dark videos and photos solid, but Dark Reader's lighter cards and darker panels then stay solid too. With Static mode, 0 still keeps the page background glass |
 | Frost | How much the glass blurs what's behind it |
 | Grain | Noise on the glass |
 | Reset | Back to the defaults (on **This site**: back to your current defaults) |
