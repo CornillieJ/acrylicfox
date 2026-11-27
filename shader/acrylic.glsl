@@ -8,6 +8,7 @@ uniform float cardTint;
 uniform float cardRange;
 uniform float pageOn;
 uniform float grain;
+uniform float minSize;
 
 // A step and a half of slack: Firefox blends faint overlays (hover, separators) into a block.
 bool isKey(vec3 c, vec3 k) {
@@ -49,10 +50,12 @@ void windowShader(inout vec4 color) {
             return;
         // Backgrounds are flat; a photo or video only hits these colours in
         // scattered pixels, so a pixel needs most of its neighbours to match.
-        float r = 3.0 * x_MonitorScale;
-        int n = int(pageAt(vec2(r, 0.0))) + int(pageAt(vec2(-r, 0.0))) + int(pageAt(vec2(0.0, r))) + int(pageAt(vec2(0.0, -r)));
-        if (n < 3)
-            return;
+        if (minSize > 0.0) {
+            float r = minSize * x_MonitorScale;
+            int n = int(pageAt(vec2(r, 0.0))) + int(pageAt(vec2(-r, 0.0))) + int(pageAt(vec2(0.0, r))) + int(pageAt(vec2(0.0, -r)));
+            if (n < 3)
+                return;
+        }
         base = color.rgb;
     } else {
         return;

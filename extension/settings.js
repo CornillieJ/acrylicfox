@@ -6,6 +6,7 @@ const DEFAULTS = Object.freeze({
   cardTint: 0.85,
   frost: 0.75,
   grain: 0.5,
+  minSize: 3,
 });
 
 async function loadSettings() {

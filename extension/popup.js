@@ -15,7 +15,7 @@ function render() {
   $("pageOn").checked = settings.pageOn;
   for (const slider of sliders) {
     slider.value = settings[slider.dataset.key];
-    slider.nextElementSibling.value = Number(slider.value).toFixed(2);
+    slider.nextElementSibling.value = Number(slider.step) >= 1 ? `${slider.value} px` : Number(slider.value).toFixed(2);
   }
   for (const row of document.querySelectorAll(".row.page")) row.classList.toggle("dim", !settings.pageOn);
 

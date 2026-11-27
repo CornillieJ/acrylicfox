@@ -141,6 +141,7 @@ Click the Acrylicfox button in the Firefox toolbar.
 | Cards | Same, for the lighter boxes and panels on a page |
 | Toolbar | Same, for tabs, toolbar and sidebar |
 | Menus | Same, for menus, popups and the address bar |
+| Min size | Page areas smaller than this (in pixels) stay solid, so stray pixels in photos and videos don't turn to glass. Higher also leaves a thin solid edge around text. 0 turns the check off |
 | Frost | How much the glass blurs what's behind it |
 | Grain | Noise on the glass |
 | Reset | Back to the defaults (on **This site**: back to your current defaults) |
@@ -189,7 +190,8 @@ Dark Reader paints the main page background exactly the page key. In Dynamic
 mode it also derives darker surfaces and lighter cards by scaling that colour
 (Wikipedia's cards are exactly 1.5 times the key), so the shader accepts only
 exact scaled copies of the key, from half to about twice as bright. A pixel
-also needs at least 3 of its 4 neighbours (3 pixels away) to match, because
+also needs at least 3 of its 4 neighbours (**Min size** pixels away, 3 by
+default) to match, because
 backgrounds are flat and photos or video only hit these colours in scattered
 pixels.
 
