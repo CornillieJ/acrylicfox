@@ -29,7 +29,12 @@ async function refresh() {
 }
 
 browser.runtime.onMessage.addListener((message) => {
-  if (message.type === "preview") send(message.settings);
+  if (message.type === "preview") {
+    send(message.settings);
+    browser.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => {
+      if (tab) browser.tabs.sendMessage(tab.id, { type: "preview-text", settings: message.settings }).catch(() => {});
+    });
+  }
 });
 
 browser.storage.onChanged.addListener(refresh);

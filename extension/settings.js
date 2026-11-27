@@ -8,6 +8,7 @@ const DEFAULTS = Object.freeze({
   grain: 0.5,
   minSize: 3,
   shades: 1,
+  textShadow: 0.5,
 });
 
 async function loadSettings() {
