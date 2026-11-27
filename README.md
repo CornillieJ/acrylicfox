@@ -249,6 +249,26 @@ exact scaled copy of `#120e16`. Turn page glass off for that site with
 paint their own panels. Set their background to `rgb(12, 13, 19)` in the
 extension's own custom CSS setting, and they become glass like the toolbar.
 
+<details>
+<summary><b>Sidebery 5</b></summary>
+
+Sidebery settings > **Styles editor** > **Sidebar**, paste:
+
+```css
+#root.root {
+  --s-frame-bg: rgb(12, 13, 19) !important;
+  --s-toolbar-bg: rgb(12, 13, 19) !important;
+  --s-popup-bg: rgb(8, 9, 14) !important;
+}
+html, body {
+  background-color: rgb(12, 13, 19) !important;
+}
+```
+
+The active tab keeps Sidebery's own highlight, so it stays a little solid.
+
+</details>
+
 **The glass flickers off for a moment.** A Hyprland config reload clears every
 window's shader. Acrylicfox applies it again by itself.
 
