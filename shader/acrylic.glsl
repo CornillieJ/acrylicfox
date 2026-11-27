@@ -12,9 +12,11 @@ uniform float minSize;
 uniform float shades;
 
 // A step and a half of slack: Firefox blends faint overlays (hover, separators) into a block.
+// Keys have an even red value and acrylicfox-content.css makes video red odd,
+// so video can never match.
 bool isKey(vec3 c, vec3 k) {
     vec3 d = abs(c - k);
-    return max(d.r, max(d.g, d.b)) <= 1.5 / 255.0;
+    return max(d.r, max(d.g, d.b)) <= 1.5 / 255.0 && mod(floor(c.r * 255.0 + 0.5), 2.0) < 0.5;
 }
 
 // Opacity for a pixel Dark Reader painted as page background, or -1.

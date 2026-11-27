@@ -196,6 +196,13 @@ default) to match, because
 backgrounds are flat and photos or video only hit these colours in scattered
 pixels.
 
+Videos never turn to glass. Every key has an even red value, and
+`acrylicfox-content.css` puts a filter on every video that makes its red value
+odd (1 step out of 255, which you can't see). The shader only accepts even
+red, so no video frame can match a key, however dark the scene. The same
+rule means a Dark Reader shade with an odd red value stays solid; in Static
+mode that doesn't come up.
+
 The page key is deliberately a little warmer than the interface keys: Dark
 Reader's darker shades of it never land on an interface key, so pages can't
 turn to glass while page glass is off.
