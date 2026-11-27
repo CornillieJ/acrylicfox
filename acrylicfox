@@ -84,6 +84,16 @@ dispatch() {
   return 1
 }
 
+# The plugin can't be asked whether a window is shaded, and a wrong guess
+# turns every later toggle around. Setting a known shader first and then
+# dispatching it again ends off from either state. Fully solid, so the
+# moment in between looks like no glass at all.
+SOLID_ARGS="uiTint=1.00 panelTint=1.00 pageTint=1.00 cardTint=1.00 pageOn=0.00 grain=0.00 .blur_amount=0.00"
+force_off() {
+  shade "$1" "$SOLID_ARGS" >/dev/null
+  shade "$1" "$SOLID_ARGS" >/dev/null
+}
+
 prune_state() {
   local live f
   live=$(hyprctl clients -j | jq -r '.[].address')
@@ -145,8 +155,8 @@ turn_off() {
   hyprctl plugin list | grep -q "Hypr-DarkWindow" || return 0
   local addr
   while read -r addr; do
-    [[ -n $addr && -f $STATE_DIR/$addr ]] || continue
-    dispatch "$addr" "$(<"$STATE_DIR/$addr")"
+    [[ -n $addr ]] || continue
+    force_off "$addr"
     set_border "$addr" unset unset
     rm -f -- "$STATE_DIR/$addr"
   done < <(firefox_windows)
@@ -164,6 +174,7 @@ turn_on() {
   while read -r addr; do
     [[ -n $addr ]] || continue
     [[ -f $STATE_DIR/$addr && $(<"$STATE_DIR/$addr") == "$args" ]] && continue
+    [[ -f $STATE_DIR/$addr ]] || force_off "$addr"
     dispatch "$addr" "$args" || continue
     hyprctl eval "hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_blur\", value = \"0\", window = \"address:$addr\" }))" >/dev/null
     glass_border "$addr"
