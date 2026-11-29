@@ -112,6 +112,43 @@ This sets all 3 settings from Dark Reader's own page:
 
 </details>
 
+<details>
+<summary><b>Static theme CSS</b> (for sites Static mode misses, YouTube included)</summary>
+
+Paste this into Dark Reader's static theme CSS for the site:
+
+```css
+*{
+  background-color: #120e16;
+  color: white !important;
+  --yt-spec-base-background: #120e16!important;
+  --yt-spec-raised-background: #120e16 !important;
+  --yt-spec-menu-background: #120e16 !important;
+}
+html, body{
+  background-color: #120e16 !important;
+}
+body::before{
+  width: 100%;
+  height: 100%;
+  background-color: #120e16 !important;
+}
+
+div, content, #content, header, nav{
+  background-color: #00000000 !important;
+}
+*::before,
+*::after {
+  background-color: #120e16 !important;
+}
+
+#text{
+  color: white !important;
+}
+```
+
+</details>
+
 Sites you've switched off in Dark Reader don't get page glass. That's on
 purpose: it's the way to keep a site exactly as it is.
 
