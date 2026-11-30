@@ -65,8 +65,9 @@ tabs and menus are glass.
 Click the Acrylicfox button in the Firefox toolbar and turn **Page glass** on.
 Reload the page if it doesn't change.
 
-You don't need Dark Reader or any custom CSS. If you used Dark Reader with an
-older Acrylicfox, turn it off: both would recolour the same page.
+You don't need any other extension or custom CSS. Turn off other extensions
+that recolour pages (dark mode extensions): they would fight over the same
+colours.
 
 ### Check
 
