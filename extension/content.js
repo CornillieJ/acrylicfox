@@ -31,6 +31,8 @@ const CLIP_ATTR = "data-acrylicfox-clip";
 const SCRIM_ATTR = "data-acrylicfox-scrim";
 const SAMPLE_ATTR = "data-acrylicfox-sample";
 const DIM_ATTR = "data-acrylicfox-dim";
+const LINE_ATTR = "data-acrylicfox-line";
+const LINE_VAR = "--acrylicfox-line";
 const FIELD_SELECTOR = [
   'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"], [type="image"], [type="hidden"])',
   "textarea",
@@ -67,9 +69,9 @@ ${ON}, ${ON} > body { background-color: ${PAGE_KEY} !important; }
 ${RC} > body, ${RC} body *${FREE} { color: inherit !important; }
 ${ON} body *${FREE}${LIVE} { background-color: transparent !important; }
 ${ON} div${FREE}::before, ${ON} div${FREE}::after { background-color: ${PAGE_KEY} !important; backdrop-filter: none !important; }
-${ON} [${BEFORE_ATTR}="tint"]::before { background: var(${BEFORE_VAR}) !important; opacity: 1 !important; }
-${ON} [${AFTER_ATTR}="tint"]::after { background: var(${AFTER_VAR}) !important; opacity: 1 !important; }
-${ON} [${BEFORE_ATTR}="clear"]::before, ${ON} [${AFTER_ATTR}="clear"]::after { background: none !important; }
+${ON} [${BEFORE_ATTR}="paint"]::before { background: var(${BEFORE_VAR}) !important; opacity: 1 !important; filter: none !important; backdrop-filter: none !important; }
+${ON} [${AFTER_ATTR}="paint"]::after { background: var(${AFTER_VAR}) !important; opacity: 1 !important; filter: none !important; backdrop-filter: none !important; }
+${ON} [${BEFORE_ATTR}="clear"]::before, ${ON} [${AFTER_ATTR}="clear"]::after { background: none !important; backdrop-filter: none !important; }
 ${RC} [${TEXT_ATTR}] { color: var(${TEXT_VAR}) !important; }
 ${ON} [${CLIP_ATTR}] { text-shadow: none !important; }
 ${RC} [${FILL_ATTR}] { fill: var(${FILL_VAR}) !important; }
@@ -77,6 +79,7 @@ ${RC} [${STROKE_ATTR}] { stroke: var(${STROKE_VAR}) !important; }
 ${ON} [${BORDER_ATTR}] { border-width: 2px !important; border-color: var(${BORDER_VAR}) !important; }
 ${ON} [${RING_ATTR}] { box-shadow: inset 0 0 0 2px var(${RING_VAR}) !important; }
 ${ON} [${CARD_ATTR}]${LIVE} { background-color: var(${CARD_VAR}) !important; }
+${ON} [${LINE_ATTR}] { background-color: var(${LINE_VAR}) !important; }
 ${ON} [${FLAT_ATTR}] { background-image: none !important; background-color: ${PAGE_KEY} !important; }
 ${ON} [${FROST_ATTR}] { background: ${FROST_KEY} !important; }
 ${ON} [${TINT_ATTR}]${LIVE} { background-image: none !important; background-color: var(${TINT_VAR}) !important; }
@@ -98,16 +101,19 @@ function shadowColor(alpha) {
 }
 
 function applyText(settings) {
+  if (!settings) return;
   const amount = settings.enabled && settings.pageOn ? settings.textShadow : 0;
   let style = document.getElementById(STYLE_ID);
   if (!amount) {
     style?.remove();
+    pageObserver?.takeRecords();
     return;
   }
   if (!style) {
     style = document.createElement("style");
     style.id = STYLE_ID;
     document.documentElement.appendChild(style);
+    pageObserver?.takeRecords();
   }
   const blur = (0.5 + 2 * amount).toFixed(2);
   const near = Math.min(1, amount * 1.5).toFixed(2);
@@ -319,6 +325,11 @@ function cardKey(layer) {
   return `rgb(${2 * k}, ${Math.round((14 * k) / 9)}, ${Math.round((22 * k) / 9)})`;
 }
 
+function isThin(el) {
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 && Math.min(rect.width, rect.height) <= 6;
+}
+
 // A box drawn only by its outline (a full border or a shadow) is a card too.
 function isBox(el, style, ring) {
   if (style.display.startsWith("inline") || style.display === "contents") return false;
@@ -331,18 +342,35 @@ function isBox(el, style, ring) {
 }
 
 // Only pseudo-elements that draw something. One behind its element (negative
-// z-index) is a background layer and gets tinted. Any other gradient is
-// usually a fade over an image and is dropped.
+// z-index) or one that blurs what's behind it is the element's own
+// background, drawn on a separate layer. Any other gradient is usually a fade
+// over an image and is dropped.
 function pseudoStyle(el, which) {
   const p = getComputedStyle(el, which);
   if (p.content === "none" || p.content === "normal") return null;
-  return { background: p.backgroundColor, image: p.backgroundImage, layer: parseInt(p.zIndex, 10) < 0 };
+  const blur = p.backdropFilter.includes("blur(");
+  return { background: p.backgroundColor, image: p.backgroundImage, blur, layer: blur || parseInt(p.zIndex, 10) < 0 };
 }
 
-function markPseudo(el, attr, name, pseudo, layer) {
-  const tint = pseudo?.layer ? backgroundTint(pseudo.background, pseudo.image, layer) : null;
-  if (tint) setVar(el, name, tint);
-  setValue(el, attr, tint ? "tint" : pseudo?.image.includes("gradient(") ? "clear" : null);
+// The key colour for a background layer, the same way an element's own
+// background gets one: a tint for colour, frost for a blur, a card shade for a
+// grey that differs from the page. Null leaves it to "clear".
+function layerKey(pseudo, layer, parent) {
+  const tint = backgroundTint(pseudo.background, pseudo.image, layer);
+  if (tint) return tint;
+  if (pseudo.blur) return parent.hue !== null ? tintKey(parent.hue, false, layer) : FROST_KEY;
+  const bg = parseColor(pseudo.background);
+  if (layer > 0 && bg && bg.a >= 0.1 && Math.abs(bg.l - pageLightness) > 0.012) return cardKey(layer);
+  return null;
+}
+
+// Returns whether the pseudo-element now paints a surface.
+function markPseudo(el, attr, name, pseudo, layer, parent) {
+  const key = pseudo?.layer ? layerKey(pseudo, layer, parent) : null;
+  if (key) setVar(el, name, key);
+  const drawn = pseudo && (pseudo.layer || pseudo.image.includes("gradient("));
+  setValue(el, attr, key ? "paint" : drawn ? "clear" : null);
+  return !!key;
 }
 
 // Dark grey icon fills and strokes flip light like text; colourful ones and
@@ -412,7 +440,7 @@ function scanTargets() {
   return roots.flatMap((root) => [root, ...root.querySelectorAll("*")]);
 }
 
-const MARKS = [SCRIM_ATTR, CLIP_ATTR, FILL_ATTR, STROKE_ATTR, BEFORE_ATTR, AFTER_ATTR, FIELD_ATTR, FORCED_ATTR, FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR, POPUP_ATTR, TINT_ATTR, CARD_ATTR, TEXT_ATTR];
+const MARKS = [LINE_ATTR, SCRIM_ATTR, CLIP_ATTR, FILL_ATTR, STROKE_ATTR, BEFORE_ATTR, AFTER_ATTR, FIELD_ATTR, FORCED_ATTR, FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR, POPUP_ATTR, TINT_ATTR, CARD_ATTR, TEXT_ATTR];
 
 function clearMarks(el) {
   if (el.hasAttribute(FORCED_ATTR)) el.style.removeProperty("background-color");
@@ -467,7 +495,7 @@ function clearPage() {
     for (const el of document.querySelectorAll(`[${attr}]`)) el.removeAttribute(attr);
   }
   for (const el of document.querySelectorAll("[style]")) {
-    for (const name of [RING_VAR, TINT_VAR, TEXT_VAR, BORDER_VAR, CARD_VAR, BEFORE_VAR, AFTER_VAR, FILL_VAR, STROKE_VAR]) {
+    for (const name of [RING_VAR, TINT_VAR, TEXT_VAR, BORDER_VAR, CARD_VAR, BEFORE_VAR, AFTER_VAR, FILL_VAR, STROKE_VAR, LINE_VAR]) {
       el.style.removeProperty(name);
     }
   }
@@ -559,13 +587,20 @@ function markPage() {
     // one it sits on.
     const opaque = bg && bg.a >= 0.5;
     const differs = opaque && (Math.abs(bg.l - pageLightness) > 0.012 || Math.abs(bg.l - parent.surface) > 0.012);
-    const card = keyed && !root && !scrim && !tint && !field && (differs || isBox(el, style, !!ring));
+    // Thin solid shapes (dividers, bars, dots) are drawing, not surfaces:
+    // they keep their colour, made readable on glass like text.
+    const line = keyed && !root && !tint && !field && opaque && isThin(el);
+    if (line) setVar(el, LINE_VAR, textColor(original.background));
+    setMark(el, LINE_ATTR, !!line);
+    const card = keyed && !root && !scrim && !tint && !field && !line && (differs || isBox(el, style, !!ring));
     if (card) setVar(el, CARD_VAR, cardKey(layer));
     setMark(el, CARD_ATTR, !!card);
 
     // A background layer behind html or body is the page's own background.
-    markPseudo(el, BEFORE_ATTR, BEFORE_VAR, keyed ? original.before : null, root ? 0 : layer);
-    markPseudo(el, AFTER_ATTR, AFTER_VAR, keyed ? original.after : null, root ? 0 : layer);
+    const pseudoLayer = root ? 0 : layer;
+    const painted =
+      markPseudo(el, BEFORE_ATTR, BEFORE_VAR, keyed ? original.before : null, pseudoLayer, parent) |
+      markPseudo(el, AFTER_ATTR, AFTER_VAR, keyed ? original.after : null, pseudoLayer, parent);
 
     // Colour inherits, so only elements that set their own need one.
     const ownText = recolor && original.text !== parent.text;
@@ -581,7 +616,7 @@ function markPage() {
     setMark(el, FIELD_ATTR, field);
     const popup = keyed && isPopup(el, style);
     setMark(el, POPUP_ATTR, popup);
-    const surface = card || !!tint || popup;
+    const surface = card || !!tint || popup || (!root && !!painted);
     context.set(el, {
       text: original.text,
       fill: original.fill,
@@ -594,6 +629,8 @@ function markPage() {
   });
   forceBackgrounds(elements);
   updateDim();
+  // Drop the records of this scan's own changes, so it can't trigger itself.
+  pageObserver?.takeRecords();
 }
 
 // Same order as PAGE_CSS: the first match is the rule that wins there.
@@ -605,6 +642,7 @@ function expectedBackground(el) {
   if (el.hasAttribute(FROST_ATTR)) return FROST_KEY;
   if (el.hasAttribute(FLAT_ATTR)) return PAGE_KEY;
   if (el.hasAttribute(CARD_ATTR)) return el.style.getPropertyValue(CARD_VAR);
+  if (el.hasAttribute(LINE_ATTR)) return el.style.getPropertyValue(LINE_VAR);
   if (el === document.documentElement || el === document.body) return PAGE_KEY;
   return "rgba(0, 0, 0, 0)";
 }
@@ -640,18 +678,42 @@ function schedulePage() {
 
 // Inline style changes are left out: players rewrite them every frame, and
 // this script's own variables live there too.
+// Single-page apps that patch the DOM to match new server HTML (Blazor's
+// enhanced navigation, for one) strip what isn't in their markup: the
+// stylesheets and the marks this script added. Those are put back, and
+// stripped elements are scanned again; a stripped <html> means a full scan.
+const OWN_STYLES = [PAGE_STYLE_ID, STYLE_ID];
 function onMutations(records) {
+  let stylesGone = false;
   for (const record of records) {
-    if (record.type === "attributes") dirty.add(record.target);
-    else for (const node of record.addedNodes) if (node.nodeType === Node.ELEMENT_NODE) dirty.add(node);
+    if (record.type === "attributes") {
+      if (record.target === document.documentElement && record.attributeName.startsWith("data-acrylicfox")) fullScan = true;
+      dirty.add(record.target);
+    } else {
+      for (const node of record.addedNodes) if (node.nodeType === Node.ELEMENT_NODE) dirty.add(node);
+      for (const node of record.removedNodes) if (OWN_STYLES.includes(node.id)) stylesGone = true;
+    }
+  }
+  if (stylesGone) {
+    applyText(lastSettings);
+    insertPageStyle();
+    fullScan = true;
   }
   schedulePage();
+}
+
+function insertPageStyle() {
+  if (document.getElementById(PAGE_STYLE_ID)) return;
+  const style = document.createElement("style");
+  style.id = PAGE_STYLE_ID;
+  style.textContent = PAGE_CSS;
+  document.documentElement.appendChild(style);
 }
 
 function applyPage(settings) {
   const on = settings.enabled && settings.pageOn;
   recolor = settings.textColor !== false;
-  let style = document.getElementById(PAGE_STYLE_ID);
+  const style = document.getElementById(PAGE_STYLE_ID);
   if (!on) {
     pageObserver?.disconnect();
     pageObserver = null;
@@ -660,12 +722,7 @@ function applyPage(settings) {
     appMode = false;
     return;
   }
-  if (!style) {
-    style = document.createElement("style");
-    style.id = PAGE_STYLE_ID;
-    style.textContent = PAGE_CSS;
-    document.documentElement.appendChild(style);
-  }
+  insertPageStyle();
   if (!pageObserver) {
     // Sites often add a blur or shadow on scroll, or open a popup, by swapping a class.
     pageObserver = new MutationObserver(onMutations);
@@ -673,15 +730,18 @@ function applyPage(settings) {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["class", "open"],
+      attributeFilter: ["class", "open", ACTIVE_ATTR, RECOLOR_ATTR, ...MARKS],
     });
   }
   fullScan = true;
   schedulePage();
 }
 
+let lastSettings = null;
+
 async function refreshText() {
   const settings = effectiveSettings(await loadSettings(), hostOf(pageUrl()));
+  lastSettings = settings;
   applyText(settings);
   applyPage(settings);
 }
