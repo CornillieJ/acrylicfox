@@ -10,6 +10,7 @@ uniform float cardTint;
 uniform float cardRange;
 uniform float pageOn;
 uniform float grain;
+uniform float frost;
 uniform float minSize;
 uniform float shades;
 
@@ -21,9 +22,30 @@ bool isKey(vec3 c, vec3 k) {
     return max(d.r, max(d.g, d.b)) <= 1.5 / 255.0 && mod(floor(c.r * 255.0 + 0.5), 2.0) < 0.5;
 }
 
-// Opacity for a pixel Dark Reader painted as page background, or -1.
-// Dark Reader paints the main background exactly pageKey and derives darker
-// surfaces and lighter cards by scaling it, so only scaled copies count.
+// The window's blur is the same everywhere, so higher layers look more frosted
+// through a milky haze instead. It grows with the Frost slider and with each
+// layer; the page itself gets only a trace.
+vec3 layerHaze(vec3 base, float level) {
+    return mix(base, vec3(0.78), frost * (0.08 + 0.42 * level));
+}
+
+// Grain rises with each layer: the page itself is the calmest, so surfaces on
+// top read as separate panes. The slider sets the top of the range.
+float layerGrain(float level) {
+    return grain * (0.45 + 0.55 * level) + 0.25 * level;
+}
+
+// How far up the card shades a page pixel sits, from 0 (the page itself) to 1.
+// The square root spreads the first layers apart, so a card on the page
+// already stands out clearly.
+float cardLevel(vec3 c) {
+    float lift = cardRange / (pageKey.b * 255.0);
+    return sqrt(clamp((c.b / pageKey.b - 1.0) / lift, 0.0, 1.0));
+}
+
+// Opacity for a pixel content.js painted as page background, or -1.
+// The main background is exactly pageKey and cards are scaled copies of it,
+// so only scaled copies count.
 // `shades` narrows the accepted range towards the key itself, for videos and
 // photos whose dark tones fall on the same line.
 float pageOpacity(vec3 c) {
@@ -34,25 +56,30 @@ float pageOpacity(vec3 c) {
     float above = max(lift * shades, step);
     if (s < 1.0 - below || s > 1.0 + above || !isKey(c, pageKey * s))
         return -1.0;
-    return mix(pageTint, cardTint, clamp((s - 1.0) / lift, 0.0, 1.0));
+    return mix(pageTint, cardTint, cardLevel(c));
 }
 
 // content.js paints elements that had a coloured background in a tint key:
-// green 6, red 40 + 4 steps per 30 degrees of hue, blue 30 for a solid
-// original colour or 34 for a faint one. Returns the hue in turns, or -1.
-float tintHue(vec3 c, out float strength) {
-    vec3 v = floor(c * 255.0 + 0.5);
-    if (v.g != 6.0)
+// red 40 + 4 steps per 30 degrees of hue, green 6 + 4 per layer (0 for a
+// coloured page background, 1 to 3 for surfaces on top), blue 30 for a solid
+// original colour or 34 for a faint one.
+// Each channel allows the same 1.5 steps of slack as isKey(). Returns the hue
+// in turns, or -1.
+float tintHue(vec3 c, out float strength, out float layer) {
+    vec3 v = c * 255.0;
+    float g = floor((v.g - 6.0) / 4.0 + 0.5);
+    if (g < 0.0 || g > 3.0 || abs(v.g - 6.0 - 4.0 * g) > 1.5)
         return -1.0;
-    if (v.b == 30.0)
+    if (abs(v.b - 30.0) <= 1.5)
         strength = 1.0;
-    else if (v.b == 34.0)
+    else if (abs(v.b - 34.0) <= 1.5)
         strength = 0.5;
     else
         return -1.0;
-    float i = (v.r - 40.0) / 4.0;
-    if (i < 0.0 || i > 11.0 || fract(i) != 0.0)
+    float i = floor((v.r - 40.0) / 4.0 + 0.5);
+    if (i < 0.0 || i > 11.0 || abs(v.r - 40.0 - 4.0 * i) > 1.5)
         return -1.0;
+    layer = g;
     return i / 12.0;
 }
 
@@ -64,7 +91,8 @@ vec3 hueColor(float h) {
 bool pageAt(vec2 offset) {
     vec4 c = x_TextureOffset(offset);
     float strength;
-    return c.a >= 0.999 && (pageOpacity(c.rgb) >= 0.0 || isKey(c.rgb, frostKey) || isKey(c.rgb, fieldKey) || tintHue(c.rgb, strength) >= 0.0);
+    float layer;
+    return c.a >= 0.999 && (pageOpacity(c.rgb) >= 0.0 || isKey(c.rgb, frostKey) || isKey(c.rgb, fieldKey) || tintHue(c.rgb, strength, layer) >= 0.0);
 }
 
 void windowShader(inout vec4 color) {
@@ -76,15 +104,19 @@ void windowShader(inout vec4 color) {
     float grainAmount = grain;
     float hue;
     float strength;
+    float layer;
     if (isKey(color.rgb, uiKey)) {
         base = uiKey;
         opacity = uiTint;
     } else if (isKey(color.rgb, panelKey)) {
         base = panelKey;
         opacity = panelTint;
-    } else if (pageOn > 0.5 && (hue = tintHue(color.rgb, strength)) >= 0.0) {
+    } else if (pageOn > 0.5 && (hue = tintHue(color.rgb, strength, layer)) >= 0.0) {
+        float level = clamp(0.3 * layer + 0.15 * strength, 0.0, 1.0);
         base = mix(pageKey, hueColor(hue), 0.6 * strength);
-        opacity = mix(pageTint, cardTint, strength);
+        opacity = mix(pageTint, cardTint, level);
+        grainAmount = layerGrain(level);
+        base = layerHaze(base, level);
     } else if (pageOn > 0.5 && isKey(color.rgb, fieldKey)) {
         // content.js paints inputs and code in fieldKey: a darker, grainier
         // well, set apart from cards and popups, which go lighter.
@@ -109,7 +141,9 @@ void windowShader(inout vec4 color) {
             if (n < 3)
                 return;
         }
-        base = color.rgb;
+        float level = cardLevel(color.rgb);
+        base = layerHaze(color.rgb, level);
+        grainAmount = layerGrain(level);
     } else {
         return;
     }

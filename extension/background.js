@@ -1,11 +1,21 @@
 let port = null;
 let lastSent = "";
 
+// The host passes on a domain filter from this machine's options.json. It only
+// fills an empty filter, so edits made in the popup always win.
+async function adoptSeed(message) {
+  if (message.type !== "seed" || !message.filter) return;
+  const stored = await browser.storage.local.get({ filter: null });
+  if (stored.filter) return;
+  await browser.storage.local.set({ filter: { ...FILTER_DEFAULT, ...message.filter } });
+}
+
 function send(settings) {
   const message = JSON.stringify(settings);
   if (message === lastSent) return;
   if (!port) {
     port = browser.runtime.connectNative("acrylicfox");
+    port.onMessage.addListener(adoptSeed);
     port.onDisconnect.addListener(() => {
       port = null;
       lastSent = "";

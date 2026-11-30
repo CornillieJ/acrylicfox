@@ -20,6 +20,13 @@ const BEFORE_ATTR = "data-acrylicfox-before";
 const AFTER_ATTR = "data-acrylicfox-after";
 const BEFORE_VAR = "--acrylicfox-before";
 const AFTER_VAR = "--acrylicfox-after";
+const ACTIVE_ATTR = "data-acrylicfox";
+const FILL_ATTR = "data-acrylicfox-fill";
+const STROKE_ATTR = "data-acrylicfox-stroke";
+const FILL_VAR = "--acrylicfox-fill";
+const STROKE_VAR = "--acrylicfox-stroke";
+const DEFAULT_TEXT = "rgb(232, 230, 238)";
+const RECOLOR_ATTR = "data-acrylicfox-recolor";
 const FIELD_SELECTOR = [
   'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"], [type="image"], [type="hidden"])',
   "textarea",
@@ -40,25 +47,33 @@ const PAGE_KEY = "rgb(18, 14, 22)";
 // into lighter, more opaque glass. Lower the Shades slider far enough and it
 // falls out of the card range and shows solid, which still stands out.
 const POPUP_KEY = "rgb(36, 28, 44)";
-// Page glass only works with Dark Reader on, and a site switched off there must
-// stay as it is. Every marked rule has the same specificity, so the later wins.
-const DR = ":root[data-darkreader-mode]";
+// Every marked rule has the same specificity, so the later one wins.
+const ON = `:root[${ACTIVE_ATTR}]`;
+const FREE = `:not(:where([${PLAYER_ATTR}] *))`;
+// Text and icon colours, behind the popup's Text colour switch.
+const RC = `${ON}[${RECOLOR_ATTR}]`;
 const PAGE_CSS = `
-${DR}, ${DR} > body { background-color: ${PAGE_KEY} !important; }
-${DR} body *:not(:where([${PLAYER_ATTR}] *)) { background-color: transparent !important; }
-${DR} div:not(:where([${PLAYER_ATTR}] *))::before, ${DR} div:not(:where([${PLAYER_ATTR}] *))::after { background-color: ${PAGE_KEY} !important; backdrop-filter: none !important; }
-${DR} [${BEFORE_ATTR}="tint"]::before { background: var(${BEFORE_VAR}) !important; opacity: 1 !important; }
-${DR} [${AFTER_ATTR}="tint"]::after { background: var(${AFTER_VAR}) !important; opacity: 1 !important; }
-${DR} [${BEFORE_ATTR}="clear"]::before, ${DR} [${AFTER_ATTR}="clear"]::after { background: none !important; }
-${DR} [${TEXT_ATTR}] { color: var(${TEXT_VAR}) !important; }
-${DR} [${BORDER_ATTR}] { border-width: 2px !important; border-color: var(${BORDER_VAR}) !important; }
-${DR} [${RING_ATTR}] { box-shadow: inset 0 0 0 2px var(${RING_VAR}) !important; }
-${DR} [${CARD_ATTR}] { background-color: var(${CARD_VAR}) !important; }
-${DR} [${FLAT_ATTR}] { background-image: none !important; background-color: ${PAGE_KEY} !important; }
-${DR} [${FROST_ATTR}] { background: ${FROST_KEY} !important; }
-${DR} [${TINT_ATTR}] { background-image: none !important; background-color: var(${TINT_VAR}) !important; }
-${DR} [${FIELD_ATTR}] { background-image: none !important; background-color: ${FIELD_KEY} !important; }
-${DR} [${POPUP_ATTR}] { background-image: none !important; background-color: ${POPUP_KEY} !important; }
+${ON} { color-scheme: dark !important; }
+${RC} { color: ${DEFAULT_TEXT}; }
+${ON}, ${ON} > body { background-color: ${PAGE_KEY} !important; }
+${RC} > body, ${RC} body *${FREE} { color: inherit !important; }
+${ON} body *${FREE} { background-color: transparent !important; }
+${ON} div${FREE}::before, ${ON} div${FREE}::after { background-color: ${PAGE_KEY} !important; backdrop-filter: none !important; }
+${ON} [${BEFORE_ATTR}="tint"]::before { background: var(${BEFORE_VAR}) !important; opacity: 1 !important; }
+${ON} [${AFTER_ATTR}="tint"]::after { background: var(${AFTER_VAR}) !important; opacity: 1 !important; }
+${ON} [${BEFORE_ATTR}="clear"]::before, ${ON} [${AFTER_ATTR}="clear"]::after { background: none !important; }
+${RC} [${TEXT_ATTR}] { color: var(${TEXT_VAR}) !important; }
+${RC} [${FILL_ATTR}] { fill: var(${FILL_VAR}) !important; }
+${RC} [${STROKE_ATTR}] { stroke: var(${STROKE_VAR}) !important; }
+${ON} [${BORDER_ATTR}] { border-width: 2px !important; border-color: var(${BORDER_VAR}) !important; }
+${ON} [${RING_ATTR}] { box-shadow: inset 0 0 0 2px var(${RING_VAR}) !important; }
+${ON} [${CARD_ATTR}] { background-color: var(${CARD_VAR}) !important; }
+${ON} [${FLAT_ATTR}] { background-image: none !important; background-color: ${PAGE_KEY} !important; }
+${ON} [${FROST_ATTR}] { background: ${FROST_KEY} !important; }
+${ON} [${TINT_ATTR}] { background-image: none !important; background-color: var(${TINT_VAR}) !important; }
+${ON} [${FIELD_ATTR}] { background-image: none !important; background-color: ${FIELD_KEY} !important; }
+${ON} [${POPUP_ATTR}] { background-image: none !important; background-color: ${POPUP_KEY} !important; }
+${ON} :is([${CARD_ATTR}], [${FLAT_ATTR}], [${FROST_ATTR}], [${TINT_ATTR}], [${FIELD_ATTR}], [${POPUP_ATTR}]) { backdrop-filter: none !important; }
 `;
 
 // The shadow flips with the text: black behind light text, white behind dark
@@ -110,6 +125,8 @@ const dirty = new Set();
 const context = new WeakMap();
 // Lightness of the site's own page background; cards are graded against it.
 let pageLightness = 1;
+let appMode = false;
+let recolor = true;
 
 function setMark(el, attr, on) {
   if (on !== el.hasAttribute(attr)) el.toggleAttribute(attr, on);
@@ -152,10 +169,10 @@ function isPopup(el, style) {
   return !(rect.top <= 0 && rect.height < innerHeight * 0.2);
 }
 
-// Must match tintHue() in shader/acrylic.glsl: red picks 1 of 12 hues, blue
-// picks strong or faint.
-function tintKey(hue, strong) {
-  return `rgb(${40 + 4 * (Math.round(hue / 30) % 12)}, 6, ${strong ? 30 : 34})`;
+// Must match tintHue() in shader/acrylic.glsl: red picks 1 of 12 hues, green
+// the layer (0 for the page background, 1 to 3 on top), blue strong or faint.
+function tintKey(hue, strong, layer) {
+  return `rgb(${40 + 4 * (Math.round(hue / 30) % 12)}, ${6 + 4 * Math.min(layer, 3)}, ${strong ? 30 : 34})`;
 }
 
 function parseColor(color) {
@@ -178,31 +195,60 @@ function isColourful(c) {
   return c.d >= 0.05 && c.l >= 0.04 && c.l <= 0.96;
 }
 
-function colorTint(color) {
+function colorTint(color, layer) {
   const c = parseColor(color);
   if (!c || c.a < 0.05 || !isColourful(c)) return null;
-  return tintKey(c.h, c.a >= 0.3 && c.d >= 0.2);
+  return tintKey(c.h, c.a >= 0.3 && c.d >= 0.2, layer);
 }
 
-function backgroundTint(color, image) {
-  return colorTint(color) ?? image.match(/rgba?\([^)]*\)/g)?.map(colorTint).find(Boolean) ?? null;
+function backgroundTint(color, image, layer) {
+  return colorTint(color, layer) ?? image.match(/rgba?\([^)]*\)/g)?.map((c) => colorTint(c, layer)).find(Boolean) ?? null;
 }
 
 const hsl = (c, l, a = c.a) => `hsl(${c.h.toFixed(0)} ${(c.s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}% / ${a})`;
 
-// Glass is dark, so dark text flips light and coloured text keeps its hue.
+function hslToRgb(h, s, l) {
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+// Perceived brightness, so yellow counts as bright and dark blue as dark even
+// though HSL gives them the same lightness.
+const brightness = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
+
+// Glass is dark, so only dark text changes: grey and black flip light,
+// coloured text keeps its hue and gets just enough lightness to read. Text
+// that is already bright keeps its exact colour.
 function textColor(color) {
   const c = parseColor(color);
   if (!c) return null;
-  if (isColourful(c)) return hsl(c, Math.max(c.l, 0.72));
-  return hsl(c, c.l < 0.5 ? 1 - c.l : c.l);
+  if (brightness(hslToRgb(c.h, c.s, c.l)) >= 0.4) return color;
+  if (!isColourful(c)) return hsl(c, 1 - c.l);
+  let l = c.l;
+  while (l < 0.9 && brightness(hslToRgb(c.h, c.s, l)) < 0.5) l += 0.02;
+  return hsl(c, l);
 }
 
-// Must stay on the shader's line of page shades: red 2k keeps it even, and
-// k from 10 to 16 runs from just above the page key towards the popup key.
-function cardKey(lightness) {
-  const k = 10 + Math.min(6, Math.max(1, Math.round(Math.abs(lightness - pageLightness) * 40)));
+// Must stay on the shader's line of page shades: red 2k keeps it even. Each
+// layer up is a step less see-through; popups (k = 18) stay above all of them.
+const CARD_STEPS = [13, 16, 17];
+function cardKey(layer) {
+  const k = CARD_STEPS[Math.min(layer, CARD_STEPS.length) - 1];
   return `rgb(${2 * k}, ${Math.round((14 * k) / 9)}, ${Math.round((22 * k) / 9)})`;
+}
+
+// A box drawn only by its outline (a full border or a shadow) is a card too.
+function isBox(el, style, ring) {
+  if (style.display.startsWith("inline") || style.display === "contents") return false;
+  const outlined = ring || ["Top", "Right", "Bottom", "Left"].every(
+    (side) => style[`border${side}Style`] !== "none" && parseFloat(style[`border${side}Width`]) > 0,
+  );
+  if (!outlined) return false;
+  const rect = el.getBoundingClientRect();
+  return rect.width >= 48 && rect.height >= 32;
 }
 
 // Only pseudo-elements that draw something. One behind its element (negative
@@ -214,10 +260,18 @@ function pseudoStyle(el, which) {
   return { background: p.backgroundColor, image: p.backgroundImage, layer: parseInt(p.zIndex, 10) < 0 };
 }
 
-function markPseudo(el, attr, name, pseudo) {
-  const tint = pseudo?.layer ? backgroundTint(pseudo.background, pseudo.image) : null;
+function markPseudo(el, attr, name, pseudo, layer) {
+  const tint = pseudo?.layer ? backgroundTint(pseudo.background, pseudo.image, layer) : null;
   if (tint) setVar(el, name, tint);
   setValue(el, attr, tint ? "tint" : pseudo?.image.includes("gradient(") ? "clear" : null);
+}
+
+// Dark grey icon fills and strokes flip light like text; colourful ones and
+// gradients (url(#…)) stay as they are.
+function iconColor(color) {
+  const c = parseColor(color);
+  if (!c || c.a === 0 || isColourful(c) || c.l >= 0.4) return null;
+  return hsl(c, 1 - c.l);
 }
 
 function borderColor(color) {
@@ -227,19 +281,20 @@ function borderColor(color) {
   return `rgb(255 255 255 / ${Math.min(c.a, 0.2)})`;
 }
 
-// Dark Reader and the user CSS in it wipe out the colours that told elements
-// apart, so the original colours are read with those sheets switched off.
-// It all happens inside 1 task, so the page never paints in between.
+// The page rules wipe out the colours that told elements apart, so the
+// original colours are read with them switched off. It all happens inside 1
+// task, so the page never paints in between.
 function originalColors(elements) {
-  const sheets = [...document.querySelectorAll(`style.darkreader, link.darkreader, #${PAGE_STYLE_ID}`)].filter(
-    (sheet) => !sheet.disabled,
-  );
+  const sheet = document.getElementById(PAGE_STYLE_ID);
   const forced = [...document.querySelectorAll(`[${FORCED_ATTR}]`)];
   for (const el of forced) el.style.removeProperty("background-color");
-  for (const sheet of sheets) sheet.disabled = true;
+  sheet.disabled = true;
   const colors = elements.map((el) => {
     const style = getComputedStyle(el);
+    const icon = el instanceof SVGElement;
     return {
+      fill: icon ? style.fill : null,
+      stroke: icon ? style.stroke : null,
       background: style.backgroundColor,
       image: style.backgroundImage,
       text: style.color,
@@ -248,7 +303,7 @@ function originalColors(elements) {
       after: pseudoStyle(el, "::after"),
     };
   });
-  for (const sheet of sheets) sheet.disabled = false;
+  sheet.disabled = false;
   for (const el of forced) el.style.setProperty("background-color", expectedBackground(el), "important");
   return colors;
 }
@@ -262,7 +317,7 @@ function hasDirtyAncestor(el) {
   return false;
 }
 
-// Switching the sheets off to read original colours restyles the whole page,
+// Switching the rules off to read original colours restyles the whole page,
 // so only what changed since the last scan is read again.
 function scanTargets() {
   if (fullScan) {
@@ -276,7 +331,7 @@ function scanTargets() {
   return roots.flatMap((root) => [root, ...root.querySelectorAll("*")]);
 }
 
-const MARKS = [BEFORE_ATTR, AFTER_ATTR, FIELD_ATTR, FORCED_ATTR, FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR, POPUP_ATTR, TINT_ATTR, CARD_ATTR, TEXT_ATTR];
+const MARKS = [FILL_ATTR, STROKE_ATTR, BEFORE_ATTR, AFTER_ATTR, FIELD_ATTR, FORCED_ATTR, FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR, POPUP_ATTR, TINT_ATTR, CARD_ATTR, TEXT_ATTR];
 
 function clearMarks(el) {
   if (el.hasAttribute(FORCED_ATTR)) el.style.removeProperty("background-color");
@@ -307,11 +362,43 @@ function markPlayers() {
   return added;
 }
 
+// A canvas filling most of the window is a full app (a game, a 3D scene): it
+// keeps its own look, without glass around it.
+function isApp() {
+  const area = innerWidth * innerHeight;
+  return [...document.querySelectorAll("canvas")].some((canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    return rect.width * rect.height >= area * 0.6;
+  });
+}
+
+function clearPage() {
+  document.documentElement.removeAttribute(ACTIVE_ATTR);
+  document.documentElement.removeAttribute(RECOLOR_ATTR);
+  for (const el of document.querySelectorAll(`[${FORCED_ATTR}]`)) el.style.removeProperty("background-color");
+  for (const attr of [...MARKS, PLAYER_ATTR]) {
+    for (const el of document.querySelectorAll(`[${attr}]`)) el.removeAttribute(attr);
+  }
+  for (const el of document.querySelectorAll("[style]")) {
+    for (const name of [RING_VAR, TINT_VAR, TEXT_VAR, BORDER_VAR, CARD_VAR, BEFORE_VAR, AFTER_VAR, FILL_VAR, STROKE_VAR]) {
+      el.style.removeProperty(name);
+    }
+  }
+}
+
 function markPage() {
   pagePending = false;
   lastScan = performance.now();
-  // Every rule needs Dark Reader, so without it there is nothing to mark.
-  if (!document.documentElement.hasAttribute("data-darkreader-mode")) return;
+  if (!document.body || !document.getElementById(PAGE_STYLE_ID)) return;
+  const app = isApp();
+  if (app !== appMode) {
+    appMode = app;
+    if (app) clearPage();
+    else fullScan = true;
+  }
+  if (appMode) return;
+  document.documentElement.setAttribute(ACTIVE_ATTR, "");
+  setMark(document.documentElement, RECOLOR_ATTR, recolor);
   if (markPlayers()) fullScan = true;
   const elements = scanTargets();
   if (!elements.length) return;
@@ -324,7 +411,8 @@ function markPage() {
   elements.forEach((el, i) => {
     const style = getComputedStyle(el);
     const original = originals[i];
-    const parent = context.get(el.parentElement) ?? { text: null };
+    const parent = context.get(el.parentElement) ?? { text: null, fill: null, stroke: null, depth: 0 };
+    const layer = parent.depth + 1;
     if (el.closest(`[${PLAYER_ATTR}]`)) {
       clearMarks(el);
       context.set(el, parent);
@@ -341,30 +429,49 @@ function markPage() {
     if (bordered) setVar(el, BORDER_VAR, borderColor(original.border));
     setMark(el, BORDER_ATTR, bordered);
 
-    const tint = backgroundTint(original.background, original.image);
+    const root = el === document.documentElement || el === document.body;
+    const tint = backgroundTint(original.background, original.image, layer);
     setVar(el, TINT_VAR, tint);
     setMark(el, TINT_ATTR, !!tint);
     setMark(el, FLAT_ATTR, !tint && original.image.includes("gradient("));
 
-    // Grey surfaces get a lighter glass the further they sit from the page's
-    // own background, so a layered dark site keeps its layers.
+    // A grey surface that differs from the page, or a box drawn by its
+    // outline, is a layer: each one up is a step less see-through than the
+    // one it sits on.
+    // Fields count only when they show as a box: an invisible input laid
+    // over other content (to catch typing) must stay invisible.
     const bg = parseColor(original.background);
-    const root = el === document.documentElement || el === document.body;
-    const card = !root && !tint && bg && bg.a >= 0.5 && Math.abs(bg.l - pageLightness) > 0.012;
-    if (card) setVar(el, CARD_VAR, cardKey(bg.l));
+    const field = el.matches(FIELD_SELECTOR) && ((bg && bg.a >= 0.05) || bordered);
+    const card =
+      !root && !tint && !field && ((bg && bg.a >= 0.5 && Math.abs(bg.l - pageLightness) > 0.012) || isBox(el, style, !!ring));
+    if (card) setVar(el, CARD_VAR, cardKey(layer));
     setMark(el, CARD_ATTR, !!card);
 
-    markPseudo(el, BEFORE_ATTR, BEFORE_VAR, original.before);
-    markPseudo(el, AFTER_ATTR, AFTER_VAR, original.after);
+    // A background layer behind html or body is the page's own background.
+    markPseudo(el, BEFORE_ATTR, BEFORE_VAR, original.before, root ? 0 : layer);
+    markPseudo(el, AFTER_ATTR, AFTER_VAR, original.after, root ? 0 : layer);
 
     // Colour inherits, so only elements that set their own need one.
-    const ownText = original.text !== parent.text;
+    const ownText = recolor && original.text !== parent.text;
     if (ownText) setVar(el, TEXT_VAR, textColor(original.text));
     setMark(el, TEXT_ATTR, ownText);
 
-    setMark(el, FIELD_ATTR, el.matches(FIELD_SELECTOR));
-    setMark(el, POPUP_ATTR, isPopup(el, style));
-    context.set(el, { text: original.text });
+    for (const [prop, attr, name] of [["fill", FILL_ATTR, FILL_VAR], ["stroke", STROKE_ATTR, STROKE_VAR]]) {
+      const flipped = recolor && original[prop] !== parent[prop] ? iconColor(original[prop] ?? "") : null;
+      if (flipped) setVar(el, name, flipped);
+      setMark(el, attr, !!flipped);
+    }
+
+    setMark(el, FIELD_ATTR, field);
+    const popup = isPopup(el, style);
+    setMark(el, POPUP_ATTR, popup);
+    const surface = card || !!tint || popup;
+    context.set(el, {
+      text: original.text,
+      fill: original.fill,
+      stroke: original.stroke,
+      depth: surface ? layer : parent.depth,
+    });
   });
   forceBackgrounds(elements);
 }
@@ -381,8 +488,8 @@ function expectedBackground(el) {
   return "rgba(0, 0, 0, 0)";
 }
 
-// On YouTube something outranks even these !important rules, and it isn't in
-// any stylesheet the page or this script can see. Only an inline !important
+// Some pages outrank even these !important rules (YouTube did, with rules no
+// script could find). Only an inline !important
 // beats it, so that is the fallback wherever the rules didn't take.
 function forceBackgrounds(elements) {
   for (const el of elements) {
@@ -397,19 +504,24 @@ function forceBackgrounds(elements) {
   }
 }
 
+// The first scan runs straight away, so the page doesn't sit half-styled.
+// After that, changes are gathered and scanned at most every 400 ms.
 function schedulePage() {
   if (pagePending) return;
   pagePending = true;
-  const wait = Math.max(0, lastScan + 1000 - performance.now());
-  setTimeout(() => requestIdleCallback(markPage, { timeout: 1000 }), wait);
+  if (fullScan) {
+    requestAnimationFrame(markPage);
+    return;
+  }
+  const wait = Math.max(0, lastScan + 400 - performance.now());
+  setTimeout(() => requestIdleCallback(markPage, { timeout: 500 }), wait);
 }
 
 // Inline style changes are left out: players rewrite them every frame, and
 // this script's own variables live there too.
 function onMutations(records) {
   for (const record of records) {
-    if (record.attributeName === "data-darkreader-mode") fullScan = true;
-    else if (record.type === "attributes") dirty.add(record.target);
+    if (record.type === "attributes") dirty.add(record.target);
     else for (const node of record.addedNodes) if (node.nodeType === Node.ELEMENT_NODE) dirty.add(node);
   }
   schedulePage();
@@ -417,19 +529,14 @@ function onMutations(records) {
 
 function applyPage(settings) {
   const on = settings.enabled && settings.pageOn;
+  recolor = settings.textColor !== false;
   let style = document.getElementById(PAGE_STYLE_ID);
   if (!on) {
     pageObserver?.disconnect();
     pageObserver = null;
     style?.remove();
-    for (const el of document.querySelectorAll(`[${FORCED_ATTR}]`)) el.style.removeProperty("background-color");
-    for (const attr of [...MARKS, PLAYER_ATTR]) {
-      for (const el of document.querySelectorAll(`[${attr}]`)) el.removeAttribute(attr);
-    }
-    for (const el of document.querySelectorAll("[style]")) {
-      el.style.removeProperty(RING_VAR);
-      for (const name of [TINT_VAR, TEXT_VAR, BORDER_VAR, CARD_VAR, BEFORE_VAR, AFTER_VAR]) el.style.removeProperty(name);
-    }
+    clearPage();
+    appMode = false;
     return;
   }
   if (!style) {
@@ -445,7 +552,7 @@ function applyPage(settings) {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["class", "data-darkreader-mode"],
+      attributeFilter: ["class"],
     });
   }
   fullScan = true;

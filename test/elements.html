@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acrylicfox test page</title>
+<style>
+  :root {
+    --bg: #f6f6f8;
+    --surface: #ffffff;
+    --surface2: #eeeef3;
+    --line: #d9d9e2;
+    --text: #1d1d27;
+    --muted: #6b6b7b;
+    --accent: #5b4bdb;
+  }
+  :root.dark {
+    --bg: #0e0e13;
+    --surface: #16161d;
+    --surface2: #202029;
+    --line: #2e2e3a;
+    --text: #ececf2;
+    --muted: #9a9aab;
+    --accent: #9d8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 system-ui, sans-serif;
+  }
+  header.top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 12px 28px;
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  header.top nav { display: flex; gap: 14px; margin-left: auto; }
+  header.top a { color: var(--muted); text-decoration: none; }
+  header.top a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 28px 160px; }
+  section { margin: 36px 0; }
+  h2 { margin: 0 0 4px; }
+  .expect { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .expect::before { content: "Expect: "; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+
+  .card { background: var(--surface); border-radius: 12px; padding: 16px; }
+  .card.l2 { background: var(--surface2); }
+  .card.l3 { background: var(--bg); }
+  .card.l4 { background: var(--surface); }
+  .outline { border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .shadow { box-shadow: 0 6px 24px rgb(0 0 0 / 0.18); border-radius: 12px; padding: 16px; }
+  .ghost { border-radius: 12px; padding: 16px; }
+  .semi { background: rgb(120 120 140 / 0.25); border-radius: 12px; padding: 16px; }
+  .grad { background: linear-gradient(135deg, #ff7a59, #8b5cf6); color: #fff; border-radius: 12px; padding: 16px; }
+  .grad-grey { background: linear-gradient(180deg, #fafafa, #e4e4ea); border-radius: 12px; padding: 16px; }
+
+  .hue { border-radius: 10px; padding: 12px; color: #fff; min-height: 64px; }
+  .faint { border-radius: 10px; padding: 12px; min-height: 64px; }
+  .muted-tint { border-radius: 10px; padding: 12px; min-height: 64px; color: #e8e8ee; }
+
+  .btn { font: inherit; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid transparent; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.neutral { background: var(--surface2); color: var(--text); }
+  .btn.outline { background: transparent; color: var(--accent); border-color: var(--accent); }
+  .btn.danger { background: #e5484d; color: #fff; }
+  .btn.icon { background: transparent; border-color: var(--line); color: var(--text); display: inline-flex; gap: 6px; align-items: center; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .badge { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+  .badge.solid { background: #16a34a; color: #fff; }
+  .badge.grey { background: var(--surface2); color: var(--muted); }
+
+  .alert { border-radius: 10px; padding: 12px 14px; border-left: 4px solid; }
+  .alert.info { background: #e7f0ff; border-color: #3b82f6; color: #1e3a8a; }
+  .alert.warn { background: #fff6e0; border-color: #f59e0b; color: #78350f; }
+  .alert.error { background: #ffe8e8; border-color: #ef4444; color: #7f1d1d; }
+  :root.dark .alert.info { background: #14213a; color: #bcd3ff; }
+  :root.dark .alert.warn { background: #33270d; color: #ffe0a3; }
+  :root.dark .alert.error { background: #3a1517; color: #ffc4c4; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+  .tabs button { font: inherit; background: none; border: 0; padding: 8px 12px; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); background: var(--surface2); border-radius: 6px 6px 0 0; }
+
+  label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  input, textarea, select { font: inherit; }
+  .styled-input { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text); }
+  .search-wrap { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; background: var(--surface); width: 320px; }
+  .search-wrap input { border: 0; outline: 0; background: transparent; color: var(--text); flex: 1; }
+
+  .terminal { position: relative; background: rgb(13 15 15 / 0.96); color: #6ee7ff; font-family: ui-monospace, monospace; border-radius: 8px; padding: 10px 14px; width: 420px; display: flex; gap: 8px; }
+  .terminal .prefix { color: #ff7ad9; }
+  .terminal input { position: absolute; inset: 0; opacity: 1; color: transparent; background: transparent; border: 0; caret-color: transparent; }
+
+  code { background: var(--surface2); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  code.bare { background: none; padding: 0; }
+  pre { background: var(--surface2); padding: 12px 14px; border-radius: 8px; overflow: auto; }
+  pre .k { color: #c2410c; } pre .s { color: #15803d; } pre .c { color: #6b7280; }
+  :root.dark pre .k { color: #ff9e64; } :root.dark pre .s { color: #9ece6a; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; background: var(--surface); }
+
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  thead th { background: var(--surface2); }
+  tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface2) 50%, transparent); }
+
+  .gradient-text { font-size: 28px; font-weight: 800; background: linear-gradient(90deg, #f97316, #db2777, #7c3aed); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  .layer-card { position: relative; isolation: isolate; border-radius: 12px; padding: 16px; color: #fff; min-height: 90px; }
+  .layer-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(circle at 20% 20%, #0ea5e9, transparent 60%), linear-gradient(135deg, #1e1b4b, #312e81); }
+  .fade-card { position: relative; border-radius: 12px; overflow: hidden; height: 140px; }
+  .fade-card .photo { position: absolute; inset: 0; background: linear-gradient(160deg, #fde68a, #f97316 40%, #7c2d12); }
+  .fade-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgb(0 0 0 / 0.75)); }
+  .fade-card span { position: absolute; left: 14px; bottom: 10px; color: #fff; z-index: 1; font-weight: 600; }
+  .masked-icon::before { content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; background-color: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+  .frost-wrap { position: relative; height: 150px; border-radius: 12px; overflow: hidden; background: conic-gradient(from 30deg, #22d3ee, #a78bfa, #f472b6, #facc15, #22d3ee); }
+  .frost-pane { position: absolute; inset: 30px 40px; border-radius: 10px; background: rgb(255 255 255 / 0.25); backdrop-filter: blur(12px) saturate(140%); padding: 12px; }
+
+  .faded { opacity: 0.55; }
+  .blurred { filter: blur(1.5px); }
+  .blend { mix-blend-mode: multiply; background: #60a5fa; }
+  .hover-bg { transition: background-color 0.4s; }
+  .hover-bg:hover { background: #fde047; color: #111; }
+  .pulse { animation: pulse 2s infinite alternate; }
+  @keyframes pulse { from { background: #ef4444; } to { background: #3b82f6; } }
+
+  .band-dark { background: #0b0b10; color: #f2f2f6; padding: 24px; border-radius: 0; margin: 0 -28px; }
+  .band-light { background: #ffffff; color: #111; padding: 24px; margin: 0 -28px; }
+
+  .cookie { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(640px, 92vw); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.25); display: flex; gap: 12px; align-items: center; z-index: 30; }
+  .chat-bubble { position: fixed; right: 20px; bottom: 96px; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; z-index: 30; }
+  .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); z-index: 40; display: none; }
+  .scrim.open { display: block; }
+  dialog { border: 1px solid var(--line); border-radius: 14px; padding: 20px; background: var(--surface); color: var(--text); max-width: 420px; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+  [popover] { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface); color: var(--text); }
+  .tooltip-host { position: relative; display: inline-block; }
+  .tooltip { position: absolute; bottom: 120%; left: 0; white-space: nowrap; background: #111; color: #fff; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+
+  .chart { width: 280px; height: 140px; border-radius: 8px; background: var(--surface); }
+  #app-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 50; display: none; }
+</style>
+</head>
+<body>
+<header class="top">
+  <strong>Acrylicfox test page</strong>
+  <button class="btn neutral" id="theme">Toggle light / dark</button>
+  <nav>
+    <a href="#cards" aria-current="page">Cards</a>
+    <a href="#colour">Colour</a>
+    <a href="#forms">Forms</a>
+    <a href="#edge">Edge cases</a>
+  </nav>
+</header>
+
+<main>
+  <p class="expect">The sticky header has backdrop-filter blur: frosted, grainier glass. The page itself is the most see-through layer. Toggling light / dark changes classes only; everything should be rescanned and still look right in both.</p>
+
+  <section id="cards">
+    <h2>Cards and nesting</h2>
+    <p class="expect">Each level less see-through, with more grain and haze than the one below. Outline-only and shadow-only boxes count as cards too.</p>
+    <div class="card">
+      Level 1 card (solid surface)
+      <div class="card l2" style="margin-top:12px">
+        Level 2 card
+        <div class="card l3" style="margin-top:12px">
+          Level 3 card
+          <div class="card l4" style="margin-top:12px">Level 4 card (should look like level 3: the steps stop at 3)</div>
+        </div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div class="outline">Outline only (border, no background)</div>
+      <div class="shadow">Shadow only (no border, no background)</div>
+      <div class="ghost">Ghost: no border, no background, no shadow. Expect plain page.</div>
+      <div class="semi">Semi-transparent grey (25%). Expect plain page or a faint card.</div>
+      <div class="grad">Colourful gradient card. Expect orange-tinted glass (first colour), white text.</div>
+      <div class="grad-grey">Grey gradient card. Expect flat page glass.</div>
+      <div class="outline">
+        Outline card with nested solid card
+        <div class="card l2" style="margin-top:10px">Inside an outline card</div>
+      </div>
+      <div class="card"><span style="display:inline-block;border:1px solid var(--line);padding:2px 6px;border-radius:6px">Small bordered inline chip</span> should not become a card (inline, too small).</div>
+    </div>
+  </section>
+
+  <section id="colour">
+    <h2>Colour</h2>
+    <p class="expect">12 hues as tinted glass, each its own colour. Faint (10% alpha) ones are lighter tints. Muted dark tints still read as coloured.</p>
+    <div class="grid" style="grid-template-columns:repeat(6,1fr)">
+      <div class="hue" style="background:#ef4444">red</div>
+      <div class="hue" style="background:#f97316">orange</div>
+      <div class="hue" style="background:#eab308">yellow</div>
+      <div class="hue" style="background:#84cc16">lime</div>
+      <div class="hue" style="background:#22c55e">green</div>
+      <div class="hue" style="background:#14b8a6">teal</div>
+      <div class="hue" style="background:#06b6d4">cyan</div>
+      <div class="hue" style="background:#3b82f6">blue</div>
+      <div class="hue" style="background:#6366f1">indigo</div>
+      <div class="hue" style="background:#a855f7">purple</div>
+      <div class="hue" style="background:#ec4899">pink</div>
+      <div class="hue" style="background:#f43f5e">rose</div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:14px">
+      <div class="faint" style="background:rgb(99 102 241 / 0.1)">Faint indigo 10%</div>
+      <div class="faint" style="background:rgb(34 197 94 / 0.12)">Faint green 12%</div>
+      <div class="muted-tint" style="background:#20342d">Muted dark green #20342d</div>
+      <div class="muted-tint" style="background:#343021">Muted dark gold #343021</div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      Card containing coloured surfaces (layer 2 tints, a bit more opaque):
+      <div class="row" style="margin-top:10px">
+        <div class="hue" style="background:#3b82f6;min-width:140px">blue in card</div>
+        <div class="faint" style="background:rgb(236 72 153 / 0.12);min-width:140px">faint pink in card</div>
+      </div>
+    </div>
+
+    <h3>Badges, alerts, tabs</h3>
+    <div class="row">
+      <span class="badge">accent 15%</span>
+      <span class="badge solid">solid green</span>
+      <span class="badge grey">grey</span>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <div class="alert info"><strong>Info.</strong> Pale blue box with dark blue text.</div>
+      <div class="alert warn"><strong>Warning.</strong> Pale amber box with brown text.</div>
+      <div class="alert error"><strong>Error.</strong> Pale red box with dark red text.</div>
+    </div>
+    <div class="tabs" role="tablist" style="margin-top:14px">
+      <button role="tab" aria-selected="true">Selected tab</button>
+      <button role="tab" aria-selected="false">Other tab</button>
+      <button role="tab" aria-selected="false">Third</button>
+    </div>
+    <p class="expect" style="margin-top:6px">Selected tab keeps a visible difference.</p>
+
+    <h3>Text</h3>
+    <p>Body text. <a href="#colour">A link</a>, <a href="https://example.com/visited-maybe">another link</a>, <strong>bold</strong>, <em>italic</em>, <span style="color:var(--muted)">muted grey text</span>, <span style="color:#16a34a">green text</span>, <span style="color:#1d4ed8">dark blue text</span>, <span style="color:#111">near-black text</span>, <mark>marked text</mark>.</p>
+    <p class="gradient-text">Gradient text via background-clip</p>
+    <p class="expect">Gradient text stays a gradient, not a key-coloured block.</p>
+    <blockquote style="border-left:3px solid var(--accent);margin:0;padding:4px 14px;color:var(--muted)">A blockquote with an accent border.</blockquote>
+  </section>
+
+  <section id="forms">
+    <h2>Buttons and forms</h2>
+    <p class="expect">Visible fields are darker, grainier wells. Buttons keep their colour. Checkbox, radio, range stay native (dark).</p>
+    <div class="row">
+      <button class="btn primary">Primary</button>
+      <button class="btn neutral">Neutral</button>
+      <button class="btn outline">Outline</button>
+      <button class="btn danger">Danger</button>
+      <button class="btn icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="#222"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/></svg>Dark icon</button>
+      <button class="btn primary" disabled>Disabled (opacity 0.5)</button>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <label class="field">Text input <input class="styled-input" placeholder="Placeholder"></label>
+      <label class="field">Native input (no styling) <input value="Native"></label>
+      <label class="field">Password <input class="styled-input" type="password" value="secret"></label>
+      <label class="field">Select <select class="styled-input"><option>One</option><option>Two</option></select></label>
+      <label class="field">Disabled input <input class="styled-input" disabled value="Disabled"></label>
+      <label class="field">Textarea <textarea class="styled-input" rows="2">Some text</textarea></label>
+    </div>
+    <div class="row" style="margin-top:14px;align-items:center">
+      <label><input type="checkbox" checked> Checkbox</label>
+      <label><input type="radio" name="r" checked> Radio</label>
+      <input type="range">
+      <input type="color" value="#22c55e">
+      <input type="file">
+    </div>
+    <div class="row" style="margin-top:14px;align-items:center">
+      <div class="search-wrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input placeholder="Search inside a wrapper box"></div>
+      <span class="expect" style="margin:0">Wrapper is the box; the bare input inside stays invisible.</span>
+    </div>
+    <div style="margin-top:14px">
+      <div class="terminal"><span class="prefix">$</span><span id="typed"></span><input aria-label="Terminal input"></div>
+      <p class="expect" style="margin-top:6px">Typed text visible: a transparent input lies on top and must stay invisible.</p>
+    </div>
+    <div contenteditable="true" class="styled-input" style="margin-top:10px">contenteditable area: click and type</div>
+  </section>
+
+  <section>
+    <h2>Code, tables, lists</h2>
+    <p>Inline <code>code</code>, bare <code class="bare">code without background</code>, keys <kbd>Ctrl</kbd> + <kbd>K</kbd>.</p>
+<pre><span class="c">// pre block: darker field well, syntax colours kept</span>
+<span class="k">const</span> glass = <span class="s">"acrylic"</span>;</pre>
+    <table>
+      <thead><tr><th>Name</th><th>Kind</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Alpha</td><td>Card</td><td><span class="badge solid">ok</span></td></tr>
+        <tr><td>Beta</td><td>Tint</td><td><span class="badge">pending</span></td></tr>
+        <tr><td>Gamma</td><td>Field</td><td><span class="badge grey">idle</span></td></tr>
+      </tbody>
+    </table>
+    <details style="margin-top:12px"><summary>Details / summary (collapsed content)</summary><div class="card" style="margin-top:8px">Hidden card, shown when opened. Opening adds it after the first scan.</div></details>
+    <ul><li>List item</li><li>List item with <a href="#">link</a></li></ul>
+    <hr>
+  </section>
+
+  <section id="edge">
+    <h2>Edge cases</h2>
+
+    <h3>Pseudo-elements</h3>
+    <div class="grid">
+      <div class="layer-card">::before background layer (z-index -1, gradient). Expect blue-tinted glass behind the text.</div>
+      <div class="fade-card"><div class="photo"></div><span>::after fade over a "photo". Expect the fade removed, photo solid.</span></div>
+      <div class="card"><span class="masked-icon">Masked ::before icon (currentColor). Expect a visible star.</span></div>
+    </div>
+
+    <h3>Blur, opacity, filters, blending</h3>
+    <div class="frost-wrap"><div class="frost-pane">backdrop-filter blur pane over a colourful area. Expect frost key with extra grain.</div></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="faded"><div class="card">Card inside opacity 0.55. Risk: key blends and shows dark, not glass.</div></div>
+      <div class="blurred"><div class="card">Card inside filter: blur. Risk: key smears.</div></div>
+      <div class="hue blend">mix-blend-mode multiply on blue</div>
+      <div class="hue hover-bg" style="background:#334155">Hover me: transition to yellow</div>
+      <div class="hue pulse">Animated background (red to blue)</div>
+      <div class="card" style="background:#fff !important">Inline style background !important (white)</div>
+    </div>
+
+    <h3>Bands</h3>
+    <div class="band-dark">Full-width dark band on a light page. <a href="#">Link</a>. Expect: card shade if it differs from the page.</div>
+    <div class="band-light">Full-width white band. <span style="color:#555">Grey text.</span></div>
+
+    <h3>Media</h3>
+    <div class="row">
+      <img alt="SVG picture" width="200" height="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2312101a'/%3E%3Cstop offset='1' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='120' fill='url(%23g)'/%3E%3Ccircle cx='150' cy='40' r='22' fill='%23fff7'/%3E%3C/svg%3E">
+      <svg width="120" height="120" viewBox="0 0 120 120"><rect x="10" y="10" width="100" height="100" rx="16" fill="#1f2937"/><text x="60" y="68" text-anchor="middle" fill="#111827" font-size="14">dark logo</text><circle cx="60" cy="38" r="12" fill="#111"/></svg>
+      <svg width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="lg"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><circle cx="60" cy="60" r="44" fill="url(#lg)"/><path d="M40 60h40" stroke="#222" stroke-width="6"/></svg>
+      <canvas class="chart" id="chart" width="280" height="140"></canvas>
+    </div>
+    <p class="expect">Photo stays solid. Dark SVG fills flip light, gradient fill stays. Small canvas chart stays solid.</p>
+
+    <h3>Fixed, popups, dialogs</h3>
+    <div class="row">
+      <button class="btn primary" id="open-dialog">Open &lt;dialog&gt;</button>
+      <button class="btn neutral" popovertarget="pop">Open popover</button>
+      <button class="btn neutral" id="open-scrim">Open full-screen scrim</button>
+      <span class="tooltip-host"><button class="btn neutral">Has tooltip</button><span class="tooltip">Absolute tooltip (black)</span></span>
+    </div>
+    <div popover id="pop">Popover content. Expect the popup shade.</div>
+    <dialog id="dialog"><h3 style="margin-top:0">Dialog</h3><p>Expect the lighter popup glass. The ::backdrop dims behind.</p><label class="field">Field in dialog <input class="styled-input"></label><div class="card l2" style="margin-top:10px">Card in dialog</div><p><button class="btn primary" id="close-dialog">Close</button></p></dialog>
+    <div class="scrim" id="scrim"></div>
+
+    <h3>Dynamic content</h3>
+    <div class="row">
+      <button class="btn primary" id="add-card">Add a card</button>
+      <button class="btn neutral" id="recolour">Swap a class to recolour</button>
+      <button class="btn danger" id="app">Show full-screen canvas app (click it to close)</button>
+    </div>
+    <div class="grid" id="dynamic" style="margin-top:12px"><div class="card" id="swap">This card switches between grey and green.</div></div>
+
+    <h3>Shadow DOM and iframe</h3>
+    <test-card></test-card>
+    <iframe title="srcdoc frame" style="width:100%;height:120px;border:1px solid var(--line);border-radius:10px;margin-top:12px" srcdoc="&lt;body style='font:14px system-ui;margin:12px;background:#fff;color:#222'&gt;&lt;div style='background:#eef;padding:10px;border-radius:8px'&gt;Card inside an iframe (srcdoc). Expect the same treatment.&lt;/div&gt;&lt;/body&gt;"></iframe>
+    <p class="expect">Shadow DOM card: the scan does not enter shadow roots, so expect the site's own look (known gap).</p>
+
+    <h3>Long content</h3>
+    <div class="card"><p>Scroll filler to check scrolling speed and sticky header frost.</p><p id="filler"></p></div>
+  </section>
+</main>
+
+<div class="cookie" id="cookie"><span>Cookie banner: fixed at the bottom. Expect the popup shade.</span><button class="btn primary" onclick="this.parentElement.remove()">Accept</button></div>
+<div class="chat-bubble" title="Floating chat bubble">?</div>
+<canvas id="app-canvas"></canvas>
+
+<script>
+  document.getElementById("theme").onclick = () => document.documentElement.classList.toggle("dark");
+
+  const typed = document.getElementById("typed");
+  const words = ["npm run dev", "sudo hier", "git status"];
+  let w = 0, i = 0;
+  setInterval(() => {
+    const word = words[w];
+    typed.textContent = word.slice(0, ++i);
+    if (i > word.length + 6) { i = 0; w = (w + 1) % words.length; }
+  }, 160);
+
+  const chart = document.getElementById("chart").getContext("2d");
+  chart.fillStyle = "#12101a"; chart.fillRect(0, 0, 280, 140);
+  chart.strokeStyle = "#2dd4bf"; chart.lineWidth = 3; chart.beginPath();
+  [10, 60, 40, 90, 70, 120].forEach((y, x) => chart.lineTo(20 + x * 48, 130 - y)); chart.stroke();
+
+  const dialog = document.getElementById("dialog");
+  document.getElementById("open-dialog").onclick = () => dialog.showModal();
+  document.getElementById("close-dialog").onclick = () => dialog.close();
+  const scrim = document.getElementById("scrim");
+  document.getElementById("open-scrim").onclick = () => scrim.classList.add("open");
+  scrim.onclick = () => scrim.classList.remove("open");
+
+  let count = 0;
+  document.getElementById("add-card").onclick = () => {
+    const card = document.createElement("div");
+    card.className = count % 2 ? "card" : "hue";
+    if (!(count % 2)) card.style.background = "#8b5cf6";
+    card.innerHTML = `Added card ${++count}<div class="card l2" style="margin-top:8px">nested</div>`;
+    document.getElementById("dynamic").append(card);
+  };
+  document.getElementById("recolour").onclick = () => document.getElementById("swap").classList.toggle("hue") || null;
+  const swapStyle = document.createElement("style");
+  swapStyle.textContent = "#swap.hue { background: #16a34a; color: #fff; }";
+  document.head.append(swapStyle);
+
+  const app = document.getElementById("app-canvas");
+  document.getElementById("app").onclick = () => {
+    app.style.display = "block";
+    app.width = innerWidth; app.height = innerHeight;
+    const ctx = app.getContext("2d");
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, app.width, app.height);
+    for (let s = 0; s < 300; s++) { ctx.fillStyle = "#fff"; ctx.fillRect(Math.random() * app.width, Math.random() * app.height, 2, 2); }
+    ctx.fillStyle = "#ffd23f"; ctx.font = "24px system-ui"; ctx.fillText("Full-screen canvas app: expect no acrylic anywhere. Click to close.", 40, 60);
+  };
+  app.onclick = () => { app.style.display = "none"; };
+
+  customElements.define("test-card", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML = "<div style='background:#fff;color:#222;border:1px solid #ddd;border-radius:12px;padding:16px'>Card inside a shadow root</div>";
+    }
+  });
+
+  document.getElementById("filler").textContent = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(80);
+</script>
+</body>
+</html>

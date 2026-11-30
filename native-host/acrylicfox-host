@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import os
 import struct
 import subprocess
@@ -7,9 +8,27 @@ import threading
 
 CLI = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "acrylicfox")
 
+OPTIONS_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "acrylicfox", "options.json")
+
 latest = None
 closed = False
 cond = threading.Condition()
+
+
+def send(message):
+    data = json.dumps(message).encode("utf-8")
+    sys.stdout.buffer.write(struct.pack("@I", len(data)) + data)
+    sys.stdout.buffer.flush()
+
+
+def send_seed():
+    try:
+        with open(OPTIONS_FILE) as f:
+            seed = json.load(f).get("domainFilter")
+    except (OSError, ValueError):
+        return
+    if seed:
+        send({"type": "seed", "filter": seed})
 
 
 def read_messages():
@@ -31,6 +50,7 @@ def read_messages():
 
 # Slider drags send faster than hyprctl can apply; only the newest message
 # matters, so older ones that piled up meanwhile are dropped.
+send_seed()
 threading.Thread(target=read_messages, daemon=True).start()
 while True:
     with cond:
