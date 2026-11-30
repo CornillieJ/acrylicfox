@@ -1,14 +1,23 @@
 # Acrylicfox
 
 Frosted glass Firefox on [Omarchy](https://omarchy.org). The toolbar, tabs,
-sidebar and menus become acrylic glass, and with one switch the background of
-the page you're reading does too. Sliders in a toolbar popup change the look
-live, and any site can keep its own settings.
+sidebar and menus become acrylic glass, and with one switch every web page does
+too. Pages keep their structure and colours: cards, popups, inputs and coloured
+panels each stay visibly different, as layers of glass. Sliders in a toolbar
+popup change the look live, and any site can keep its own settings.
+
+Acrylicfox has 2 parts, and you need both:
+
+| Part | What it does |
+|---|---|
+| Omarchy plugin | Makes Firefox's window see-through. A Hyprland shader turns a few exact "key" colours into glass. |
+| Firefox extension | Reads each page and paints its backgrounds in those key colours, adjusts text so it stays readable, and holds the settings. |
+
+Firefox can't make its own window see-through, and Hyprland only sees pixels,
+not what's on the page. The extension talks to the plugin through a small
+native messaging helper that setup installs.
 
 ## Setup
-
-There are 5 steps. Steps 1 to 3 give you a glass toolbar, tabs and menus.
-Steps 4 and 5 add glass page backgrounds.
 
 ### 1. Install the Omarchy plugins
 
@@ -38,142 +47,26 @@ Open the `.xpi` from the
 [latest release](https://github.com/CornillieJ/acrylicfox/releases/latest) in
 Firefox and accept the prompt.
 
-Without a release (or to try your own changes): open `about:debugging`, click
-**This Firefox** > **Load Temporary Add-on**, and pick
-`~/.config/omarchy/plugins/jeffrey.acrylicfox/extension/manifest.json`. Firefox
-forgets a temporary add-on when it closes, so this has to be repeated after
-every restart.
+Without a release (or to try your own changes): build the `.xpi` (see
+[Building the extension](#building-the-extension)), open `about:debugging`,
+click **This Firefox** > **Load Temporary Add-on**, and pick
+`~/.config/omarchy/plugins/jeffrey.acrylicfox/acrylicfox.xpi`. Firefox forgets
+a temporary add-on when it closes, so this has to be repeated after every
+restart. **Reload** in `about:debugging` reads that same `.xpi` again, so
+rebuild it after changing the extension.
 
 ### 3. Restart Firefox
 
 Firefox reads the glass styles only at startup. After the restart the toolbar,
 tabs and menus are glass.
 
-### 4. Set up Dark Reader
-
-Page glass works by having [Dark Reader](https://darkreader.org/) paint every
-page background in 1 exact colour, `#120e16`. That's an ordinary dark
-background, so Dark Reader keeps working normally when Acrylicfox is off.
-
-You need these 3 settings:
-
-| Setting | Value | Why |
-|---|---|---|
-| Theme generation mode | **Static** (recommended) or Dynamic | See below |
-| Background colour (dark mode) | **`#120e16`** | The colour the shader turns into glass |
-| Detect dark theme | **Off** | So sites with their own dark theme get recoloured too |
-
-**Static or Dynamic.** Static paints every background exactly `#120e16`, so
-nearly every page turns to glass, YouTube included. Dynamic recolours more
-carefully and keeps cards as slightly more solid glass, but leaves the
-backgrounds of some sites that have their own dark theme (YouTube's main area,
-for example) untouched.
-
-Dark Reader has 2 popup layouts, and the older one has no background colour
-picker. Use whichever of these fits yours.
-
-<details>
-<summary><b>Newer layout</b> (has a "See all options" link)</summary>
-
-1. Dark Reader popup > **See all options**.
-2. Check that the dropdown at the top says **Theme for all websites**.
-3. Mode: **Dark**.
-4. **Colors** > **Background**: `#120e16`.
-5. Set the theme generation mode to **Static**.
-6. Dark Reader settings > **General**: turn **Detect dark theme** off.
-
-</details>
-
-<details>
-<summary><b>Older layout</b> (tabs Filter / Site list / More), or if you can't find a setting</summary>
-
-This sets all 3 settings from Dark Reader's own page:
-
-1. Open `about:debugging` > **This Firefox**, find Dark Reader and copy its
-   **Internal UUID**.
-2. Open `moz-extension://<that UUID>/ui/popup/index.html` in a new tab.
-3. Press **F12**, open **Console**, paste this and press Enter. If Firefox asks,
-   type `allow pasting` first.
-
-   ```js
-   chrome.runtime.sendMessage({type: "ui-bg-set-theme", data: {darkSchemeBackgroundColor: "#120e16", mode: 1, engine: "staticTheme"}});
-   chrome.runtime.sendMessage({type: "ui-bg-change-settings", data: {detectDarkTheme: false}});
-   ```
-
-   For Dynamic, use `engine: "dynamicTheme"` instead.
-4. Check it with:
-
-   ```js
-   chrome.storage.sync.get(null, v => console.log(v.theme.darkSchemeBackgroundColor, v.theme.engine, v.detectDarkTheme))
-   ```
-
-   It should print `#120e16 staticTheme false`.
-5. Reload the tabs you have open.
-
-</details>
-
-<details>
-<summary><b>Static theme CSS</b> (for sites Static mode misses, YouTube included)</summary>
-
-Paste this into Dark Reader's static theme CSS for the site:
-
-```css
-*{
-  isolation: auto;
-  background-color: #120e16;
-  color: white !important;
-  --yt-spec-base-background: #120e16!important;
-  --yt-spec-raised-background: #120e16 !important;
-  --yt-spec-menu-background: #120e16 !important;
-}
-html, body, html[dark]{
-  isolation: auto;
-  background-color: #120e16 !important;
-  background: #120e16 !important;
-}
-body::before{
-  width: 100%;
-  height: 100%;
-  background-color: #120e16 !important;
-  background: #120e16 !important;
-}
-.nav{
-  box-shadow: 0 2px 2px #000 !important;
-}
-card, .card, article, aside{
-  box-shadow: inset 0 0 0 2px black !important;
-}
-div, article, aside, content, #content, header, nav, button{
-  background-color: transparent !important;
-  border-color: transparent !important;
-}
-div::before,
-div::after {
-  background-color: #120e16 !important;
-  backdrop-filter: none !important;
-}
-
-#text, p, h1, h2, h3, h4, h5, h6, small, span, strong, b, a, .label, button {
-  color: white !important;
-  background-color: transparent !important;
-}
-button{
-  border-color: white !important;
-}
-```
-
-On YouTube, also turn off Ambient mode (player gear icon). It paints a blurred
-copy of the video on a canvas around the player, which no CSS rule reaches.
-
-</details>
-
-Sites you've switched off in Dark Reader don't get page glass. That's on
-purpose: it's the way to keep a site exactly as it is.
-
-### 5. Turn page glass on
+### 4. Turn page glass on
 
 Click the Acrylicfox button in the Firefox toolbar and turn **Page glass** on.
 Reload the page if it doesn't change.
+
+You don't need Dark Reader or any custom CSS. If you used Dark Reader with an
+older Acrylicfox, turn it off: both would recolour the same page.
 
 ### Check
 
@@ -191,19 +84,41 @@ Click the Acrylicfox button in the Firefox toolbar.
 |---|---|
 | Top switch | Glass on or off for all of Firefox, on every site |
 | Default / This site | **This site** remembers the settings below for the current site only. **Default** drops them and goes back to your defaults |
-| Page glass | Turn page backgrounds into glass |
-| Page | How see-through the page background is (0 is clear, 1 is solid) |
-| Cards | Same, for the lighter boxes and panels on a page |
-| Toolbar | Same, for tabs, toolbar and sidebar |
+| Page glass | Turn web pages into glass |
+| Text colour | Lighten dark text and icons so they read on glass. Bright and colourful text always keeps its colour. Off leaves every text colour as the site made it |
+| Page | How see-through the page itself is (0 is clear, 1 is solid) |
+| Cards | How solid the top layer of cards gets. Each nested layer steps from Page towards this value |
+| Min size | Page areas smaller than this (in pixels) stay solid, so stray pixels in photos and videos don't turn to glass. 0 turns the check off |
+| Shades | How far from the page colour a shade may be and still count as glass. Lower keeps dark videos and photos solid; the card shades then stay solid too |
+| Brightness | Darkens the wallpaper behind the page glass, for bright wallpapers. 1 leaves it as it is |
+| Text shadow | A shadow behind page text: black behind light text, white behind dark text |
+| Toolbar | How see-through tabs, toolbar and sidebar are |
 | Menus | Same, for menus, popups and the address bar |
-| Min size | Page areas smaller than this (in pixels) stay solid, so stray pixels in photos and videos don't turn to glass. Higher also leaves a thin solid edge around text. 0 turns the check off |
-| Shades | How far from the page colour a shade may be and still count as page. Lower keeps dark videos and photos solid, but Dark Reader's lighter cards and darker panels then stay solid too. With Static mode, 0 still keeps the page background glass |
-| Text shadow | A shadow behind page text, so it stays readable over the glass: black behind light text, white behind dark text. Only while page glass is on |
-| Frost | How much the glass blurs what's behind it |
-| Grain | Noise on the glass |
+| Frost | How much the glass blurs what's behind it, and how milky each layer of cards gets |
+| Grain | Noise on the glass. The page gets the least, each layer on top more |
+| Domains | A list of domains that get no page glass (**Skip these**), or the only ones that do (**Only these**) |
 | Reset | Back to the defaults (on **This site**: back to your current defaults) |
 
 The toolbar icon turns blue on pages where page glass is on.
+
+<details>
+<summary><b>Domains</b></summary>
+
+1 pattern per line. `*.example.com` covers `example.com` and every subdomain;
+`example.com` alone covers only that exact host. A filtered domain gets no page
+glass and looks as the site made it; the toolbar stays glass.
+
+You can seed the list from your Omarchy config, so it's there on a new install.
+Add this to `~/.config/acrylicfox/options.json`:
+
+```json
+"domainFilter": { "mode": "exclude", "patterns": ["*.example.com"] }
+```
+
+The extension takes it over the first time it starts, if you haven't set a
+filter in the popup yet. After that the popup's list wins.
+
+</details>
 
 ## The Omarchy panel
 
@@ -223,47 +138,76 @@ Enter or Escape closes it. The same switches work from a terminal:
 
 | How | What you get |
 |---|---|
-| Top switch in the Firefox popup | No glass, but Firefox keeps the dark key colours. Quick, no restart |
+| Top switch in the Firefox popup | No glass, quick, no restart |
+| **Page glass** off, or the site under **Domains** | That site looks as the site made it |
 | **Off** in the Omarchy panel, or `acrylicfox disable` | Normal Firefox. Restart Firefox. **On** brings everything back |
 
-Glass needs both switches on. When the popup switch is off, the Omarchy
-panel says so.
-
-`acrylicfox status` shows what's installed and whether it's on.
+Glass needs both the popup switch and the Omarchy plugin on. When the popup
+switch is off, the Omarchy panel says so.
 
 ## How it works
 
-Acrylicfox paints Firefox in a few exact "key" colours and a Hyprland shader
+Acrylicfox paints Firefox in a few exact "key" colours, and a Hyprland shader
 turns pixels of exactly those colours into tinted, grainy glass. Everything
-else (text, images, video) is untouched.
+else (text, images, video) is drawn as normal.
 
-| Key | Colour | Painted by |
+The toolbar, tabs and menus get their keys from `chrome/acrylicfox.css`. On web
+pages the extension does the painting:
+
+| Key | Used for | How the shader draws it |
 |---|---|---|
-| Interface | `12, 13, 19` | `chrome/acrylicfox.css` (toolbar, tabs, sidebar) |
-| Menus | `8, 9, 14` | `chrome/acrylicfox.css` (menus, popups, address bar) |
-| Page | `18, 14, 22` | Dark Reader's background colour |
+| Page `18, 14, 22` | The page background | The most see-through glass, least grain |
+| Card shades (scaled copies of the page key) | Surfaces on top: cards, panels, boxes drawn by a border or shadow | Each nested layer more solid, grainier and milkier, up to 3 levels |
+| Tints (12 hues, 2 strengths, by layer) | Coloured backgrounds | Glass in that hue |
+| Field `6, 10, 20` | Visible inputs, text areas, code blocks | A darker, grainier well |
+| Frost `16, 12, 26` | Panes the site blurs behind | Grainier glass; over a coloured surface it takes that colour |
+| Popup (twice the page key) | Dialogs, popovers, cookie banners, fixed panels | The most solid glass |
 
-Dark Reader paints the main page background exactly the page key. In Dynamic
-mode it also derives darker surfaces and lighter cards by scaling that colour
-(Wikipedia's cards are exactly 1.5 times the key), so the shader accepts only
-exact scaled copies of the key, from half to about twice as bright. A pixel
-also needs at least 3 of its 4 neighbours (**Min size** pixels away, 3 by
-default) to match, because
-backgrounds are flat and photos or video only hit these colours in scattered
-pixels.
+<details>
+<summary><b>What the extension does on each page</b></summary>
+
+- **Reads the original colours.** It switches its own rules off for a moment,
+  reads every element's background, text, border and icon colours, and
+  switches them back on. That all happens in 1 step, so the page never shows
+  half-changed.
+- **Paints the backgrounds.** The page itself gets the page key, every other
+  background turns transparent, and surfaces that stood out in the original
+  get a card shade, tint, field or popup key.
+- **Keeps text readable.** Text and icons that are dark get lighter (grey turns
+  light grey, dark blue a lighter blue). Bright and colourful text keeps its
+  exact colour.
+- **Turns soft details into glass-friendly ones.** Shadows become a 2px edge,
+  borders become 2px, grey gradients turn flat.
+- **Dims behind modals.** While a dialog or a full-screen dimming layer is
+  open, text and images behind it dim and the shader darkens the glass, while
+  the modal stays bright.
+- **Leaves media alone.** Video players and their controls keep their own
+  look. A canvas that fills most of the window (a game, a 3D scene) means the
+  page gets no glass at all.
+- **Keeps up with the page.** New elements and class changes are picked up
+  within half a second. Animated backgrounds are read again while they run.
+
+</details>
+
+<details>
+<summary><b>Why the shader can tell keys from other pixels</b></summary>
+
+The shader accepts only exact key colours, with 1.5 steps (out of 255) of
+slack. Page pixels also need at least 3 of their 4 neighbours (**Min size**
+pixels away) to match, because backgrounds are flat and photos only hit these
+colours in scattered pixels.
 
 Videos never turn to glass. Every key has an even red value, and
 `acrylicfox-content.css` puts a filter on every video that makes its red value
 odd (1 step out of 255, which you can't see). The shader only accepts even
-red, so no video frame can match a key, however dark the scene. The same
-rule means a Dark Reader shade with an odd red value stays solid; in Static
-mode that doesn't come up.
+red, so no video frame can match a key, however dark the scene.
 
-The page key is deliberately a little warmer than the interface keys: Dark
-Reader's darker shades of it never land on an interface key, so pages can't
-turn to glass while page glass is off.
+The page key is a little warmer than the toolbar keys, so a page can't turn to
+glass while page glass is off.
 
-The extension sends the active tab's settings through a native messaging
+</details>
+
+The extension sends the active tab's settings through the native messaging
 helper to `acrylicfox apply`, which applies the shader to every Firefox window.
 
 ## What's unusual in here
@@ -312,14 +256,22 @@ Hyprland plugin, which takes under a minute.
 
 **The toolbar is glass, but a page isn't.**
 
-- Is Dark Reader on for that site? Check its popup.
-- Does the site use its own dark theme? Use Static mode (step 4), or switch the
-  site to its light theme and let Dark Reader darken it.
-- Is page glass on for this site? Check the popup's **This site** settings.
+- Is **Page glass** on for this site? Check the popup's **This site** settings.
+- Is the site listed under **Domains**? The popup says so under the site name.
+- Is it a local file (`file://`)? Firefox doesn't let the extension into local
+  files. Serve the folder instead, for example
+  `python3 -m http.server 8799 --bind 127.0.0.1`, and open
+  `http://127.0.0.1:8799/`.
+- Does the page fill the window with a canvas (a game, a 3D scene)? Those
+  get no glass on purpose.
 
-**Part of a page is glass that shouldn't be.** That part happens to use an
-exact scaled copy of `#120e16`. Turn page glass off for that site with
-**This site** in the popup, and open an issue with the site's address.
+**Text is hard to read.** Check that **Text colour** is on, and raise **Text
+shadow** or lower **Brightness** for a bright wallpaper.
+
+**Part of a page turns into a dark red or maroon block.** That's a key colour
+the shader didn't recognise, usually because the site blends it (a filter,
+lowered opacity or a blend mode the extension missed). Open an issue with the
+site's address.
 
 **A sidebar extension stays solid** (Sidebery, Tree Style Tab). Extensions
 paint their own panels. Set their background to `rgb(12, 13, 19)` in the
@@ -358,11 +310,19 @@ window's shader. Acrylicfox applies it again by itself.
 
 ## Limits
 
-- Sites Dark Reader handles badly, and canvas-drawn pages (Google Docs, Figma),
-  stay solid. That's the intended failure: a page never becomes less readable.
-- Dark images containing exactly the page colour can show tiny glass specks;
-  the grain hides most of them.
+- Elements inside Shadow DOM (some web components) keep the site's own look:
+  the extension doesn't look inside them.
+- Behind a modal, gradient text shows as plain dimmed text.
+- Dark images containing exactly a key colour can show tiny glass specks; the
+  grain hides most of them.
 - Firefox web apps (`FFPWA-*` windows) aren't touched.
+
+## Test page
+
+`test/elements.html` has cards nested 4 deep, every hue, forms, code, tables,
+popups, a modal, a dimming layer, animated backgrounds and other edge cases,
+each with a line saying what to expect. Serve it as described under
+[Troubleshooting](#troubleshooting), since local files don't get page glass.
 
 ## Uninstall
 
@@ -372,8 +332,7 @@ window's shader. Acrylicfox applies it again by itself.
 
 This removes the plugin, the glass, the Hyprland hook lines, the Firefox
 profile changes, the native messaging manifest, the menu entry and the options
-file. Remove the
-extension from `about:addons` yourself, and restart Firefox.
+file. Remove the extension from `about:addons` yourself, and restart Firefox.
 
 ## Files it creates
 
@@ -381,7 +340,7 @@ extension from `about:addons` yourself, and restart Firefox.
 |---|---|
 | `<profile>/chrome/acrylicfox.css`, `acrylicfox-content.css` | Glass styles |
 | `~/.mozilla/native-messaging-hosts/acrylicfox.json` | Lets the extension start the helper |
-| `~/.config/acrylicfox/options.json` | Options from the Omarchy panel |
+| `~/.config/acrylicfox/options.json` | Options from the Omarchy panel, and the optional domain filter seed |
 | `~/.local/state/acrylicfox/last.json` | Last applied settings, for re-applying after a reload |
 | `~/.local/state/acrylicfox/disabled` | Present while Acrylicfox is turned off |
 | `$XDG_RUNTIME_DIR/acrylicfox/` | Per-session window state and lock |
@@ -394,14 +353,10 @@ zip -r -FS ../acrylicfox.xpi . -x ".*"
 ```
 
 Release builds are signed on addons.mozilla.org as a self-distributed add-on.
-For development, load `extension/manifest.json` from `about:debugging` >
-This Firefox > Load Temporary Add-on.
 
 ## Credits
 
 - [Hypr-DarkWindow](https://github.com/micha4w/Hypr-DarkWindow) by micha4w (MIT)
-- [Dark Reader](https://github.com/darkreader/darkreader), which does the hard
-  part of page glass
 
 ## License
 
