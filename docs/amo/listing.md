@@ -1,7 +1,10 @@
 # AMO listing
 
 Text to paste into the addons.mozilla.org listing form. Upload `icon-128.png`
-as the listing icon.
+as the listing icon and the files in `screenshots/` as screenshots.
+
+`OMARCHY_PLUGIN_LINK` below is a placeholder: replace it with the Omarchy
+plugin's page once that's published.
 
 ## Name
 
@@ -9,11 +12,15 @@ Acrylicfox
 
 ## Summary
 
-Frosted glass Firefox for Omarchy on Linux. The toolbar, tabs and menus turn
-into acrylic glass, and web pages become layers of glass that keep their
-structure and colours. Needs the Acrylicfox Omarchy plugin.
+Companion to the Acrylicfox Omarchy plugin, which it needs. Turns Firefox into
+frosted acrylic glass on Omarchy (Linux): toolbar, tabs, menus and web pages,
+as layers of glass that keep each site's structure and colours.
 
 ## Description
+
+<b>This is a companion add-on for the Acrylicfox Omarchy plugin, and it does
+nothing visible without it.</b> Install the Omarchy plugin first:
+OMARCHY_PLUGIN_LINK
 
 Acrylicfox turns Firefox into frosted acrylic glass on Omarchy (Hyprland). The
 toolbar, tabs, sidebar and menus become glass, and with one switch so does
@@ -36,13 +43,20 @@ settings, and a domain list skips page glass where you don't want it.
 
 <b>Requirements</b>
 Acrylicfox is half of a desktop theme: the glass itself comes from a Hyprland
-shader. Install the Omarchy plugin first, as described at
-https://github.com/CornillieJ/acrylicfox. Without it, the extension can still
-darken pages but the window stays solid.
+shader in the Acrylicfox Omarchy plugin (OMARCHY_PLUGIN_LINK). Without it, the
+extension can still darken pages, but the window stays solid.
 
 <b>Privacy</b>
 No data leaves your browser. The extension doesn't contact any website; it
 only sends its slider values to the local helper the Omarchy plugin installs.
+
+## Screenshot captions
+
+| File | Caption |
+|---|---|
+| `screenshots/1-wikipedia.png` | A light site as glass: the contents, article and infobox each stay a separate layer |
+| `screenshots/2-github.png` | GitHub's dark theme as glass, with tags and buttons keeping their colour |
+| `screenshots/3-mdn.png` | Documentation with code examples: code blocks get their own darker glass |
 
 ## Categories
 
