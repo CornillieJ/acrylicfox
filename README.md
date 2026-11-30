@@ -119,33 +119,51 @@ Paste this into Dark Reader's static theme CSS for the site:
 
 ```css
 *{
+  isolation: auto;
   background-color: #120e16;
   color: white !important;
   --yt-spec-base-background: #120e16!important;
   --yt-spec-raised-background: #120e16 !important;
   --yt-spec-menu-background: #120e16 !important;
 }
-html, body{
+html, body, html[dark]{
+  isolation: auto;
   background-color: #120e16 !important;
+  background: #120e16 !important;
 }
 body::before{
   width: 100%;
   height: 100%;
   background-color: #120e16 !important;
+  background: #120e16 !important;
 }
-
-div, content, #content, header, nav{
-  background-color: #00000000 !important;
+.nav{
+  box-shadow: 0 2px 2px #000 !important;
 }
-*::before,
-*::after {
+card, .card, article, aside{
+  box-shadow: inset 0 0 0 2px black !important;
+}
+div, article, aside, content, #content, header, nav, button{
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+div::before,
+div::after {
   background-color: #120e16 !important;
+  backdrop-filter: none !important;
 }
 
-#text{
+#text, p, h1, h2, h3, h4, h5, h6, small, span, strong, b, a, .label, button {
   color: white !important;
+  background-color: transparent !important;
+}
+button{
+  border-color: white !important;
 }
 ```
+
+On YouTube, also turn off Ambient mode (player gear icon). It paints a blurred
+copy of the video on a canvas around the player, which no CSS rule reaches.
 
 </details>
 
