@@ -1,5 +1,6 @@
 const STYLE_ID = "acrylicfox-text";
 const PAGE_STYLE_ID = "acrylicfox-page";
+const STILL_STYLE_ID = "acrylicfox-still";
 const FROST_ATTR = "data-acrylicfox-frost";
 const RING_ATTR = "data-acrylicfox-ring";
 const BORDER_ATTR = "data-acrylicfox-border";
@@ -53,6 +54,10 @@ const PAGE_KEY = "rgb(18, 14, 22)";
 // into lighter, more opaque glass. Lower the Shades slider far enough and it
 // falls out of the card range and shows solid, which still stands out.
 const POPUP_KEY = "rgb(36, 28, 44)";
+// Switched on while the original colours are read and the rules come back,
+// so neither switch starts a transition through colours the shader can't match.
+const STILL_CSS = "*, *::before, *::after { transition: none !important; }";
+
 // Every marked rule has the same specificity, so the later one wins.
 const ON = `:root[${ACTIVE_ATTR}]`;
 const FREE = `:not(:where([${PLAYER_ATTR}] *))`;
@@ -68,6 +73,7 @@ ${RC} { color: ${DEFAULT_TEXT}; }
 ${ON}, ${ON} > body { background-color: ${PAGE_KEY} !important; }
 ${RC} > body, ${RC} body *${FREE} { color: inherit !important; }
 ${ON} body *${FREE}${LIVE} { background-color: transparent !important; }
+${ON} body *${FREE} { transition-property: opacity, transform, translate, scale, rotate, filter !important; }
 ${ON} div${FREE}::before, ${ON} div${FREE}::after { background-color: ${PAGE_KEY} !important; backdrop-filter: none !important; }
 ${ON} [${BEFORE_ATTR}="paint"]::before { background: var(${BEFORE_VAR}) !important; opacity: 1 !important; filter: none !important; backdrop-filter: none !important; }
 ${ON} [${AFTER_ATTR}="paint"]::after { background: var(${AFTER_VAR}) !important; opacity: 1 !important; filter: none !important; backdrop-filter: none !important; }
@@ -395,6 +401,8 @@ function originalColors(elements) {
   const sheet = document.getElementById(PAGE_STYLE_ID);
   const forced = [...document.querySelectorAll(`[${FORCED_ATTR}]`)];
   for (const el of forced) el.style.removeProperty("background-color");
+  const still = document.getElementById(STILL_STYLE_ID);
+  if (still) still.disabled = false;
   sheet.disabled = true;
   const colors = elements.map((el) => {
     const style = getComputedStyle(el);
@@ -413,6 +421,9 @@ function originalColors(elements) {
     };
   });
   sheet.disabled = false;
+  // Reading a value makes Firefox restyle now, while transitions are still off.
+  getComputedStyle(document.documentElement).color;
+  if (still) still.disabled = true;
   for (const el of forced) el.style.setProperty("background-color", expectedBackground(el), "important");
   return colors;
 }
@@ -682,7 +693,7 @@ function schedulePage() {
 // enhanced navigation, for one) strip what isn't in their markup: the
 // stylesheets and the marks this script added. Those are put back, and
 // stripped elements are scanned again; a stripped <html> means a full scan.
-const OWN_STYLES = [PAGE_STYLE_ID, STYLE_ID];
+const OWN_STYLES = [PAGE_STYLE_ID, STILL_STYLE_ID, STYLE_ID];
 function onMutations(records) {
   let stylesGone = false;
   for (const record of records) {
@@ -703,11 +714,14 @@ function onMutations(records) {
 }
 
 function insertPageStyle() {
-  if (document.getElementById(PAGE_STYLE_ID)) return;
-  const style = document.createElement("style");
-  style.id = PAGE_STYLE_ID;
-  style.textContent = PAGE_CSS;
-  document.documentElement.appendChild(style);
+  for (const [id, css, off] of [[PAGE_STYLE_ID, PAGE_CSS, false], [STILL_STYLE_ID, STILL_CSS, true]]) {
+    if (document.getElementById(id)) continue;
+    const style = document.createElement("style");
+    style.id = id;
+    style.textContent = css;
+    document.documentElement.appendChild(style);
+    style.disabled = off;
+  }
 }
 
 function applyPage(settings) {
@@ -718,6 +732,7 @@ function applyPage(settings) {
     pageObserver?.disconnect();
     pageObserver = null;
     style?.remove();
+    document.getElementById(STILL_STYLE_ID)?.remove();
     clearPage();
     appMode = false;
     return;
