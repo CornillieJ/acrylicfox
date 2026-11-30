@@ -1,4 +1,19 @@
 const STYLE_ID = "acrylicfox-text";
+const PAGE_STYLE_ID = "acrylicfox-page";
+const FROST_ATTR = "data-acrylicfox-frost";
+const RING_ATTR = "data-acrylicfox-ring";
+const BORDER_ATTR = "data-acrylicfox-border";
+const FLAT_ATTR = "data-acrylicfox-flat";
+const RING_VAR = "--acrylicfox-ring";
+// Must match frostKey and pageKey in hypr/acrylicfox.lua.
+const FROST_KEY = "rgb(16, 12, 26)";
+const PAGE_KEY = "rgb(18, 14, 22)";
+const PAGE_CSS = `
+:root [${FROST_ATTR}] { background: ${FROST_KEY} !important; }
+:root [${RING_ATTR}] { box-shadow: inset 0 0 0 2px var(${RING_VAR}) !important; }
+:root [${BORDER_ATTR}] { border-width: 2px !important; }
+:root [${FLAT_ATTR}] { background-image: none !important; background-color: ${PAGE_KEY} !important; }
+`;
 
 // The shadow flips with the text: black behind light text, white behind dark
 // text. The step is a luminance threshold blown up and clamped by rgb(). A faint
@@ -35,12 +50,97 @@ function pageUrl() {
   }
 }
 
+// A blurred pane over a glass page would blur glass into the same glass, so
+// the pane gets painted in the frost key and the shader gives it more grain.
+// Soft shadows and gradients don't read on glass, so they become flat edges and
+// page colour.
+let pageObserver = null;
+let pagePending = false;
+
+function setMark(el, attr, on) {
+  if (on !== el.hasAttribute(attr)) el.toggleAttribute(attr, on);
+}
+
+// Tailwind gives most elements a transparent "0 0 #0000" shadow.
+function shadowRing(boxShadow) {
+  for (const color of boxShadow.match(/rgba?\([^)]*\)/g) ?? []) {
+    const [r, g, b, a = "1"] = color.match(/[\d.]+/g);
+    if (parseFloat(a) > 0) return `rgb(${r}, ${g}, ${b})`;
+  }
+  return null;
+}
+
+function hasBorder(style) {
+  return ["Top", "Right", "Bottom", "Left"].some(
+    (side) => style[`border${side}Style`] !== "none" && parseFloat(style[`border${side}Width`]) > 0,
+  );
+}
+
+function markPage() {
+  pagePending = false;
+  for (const el of document.querySelectorAll("*")) {
+    const style = getComputedStyle(el);
+    setMark(el, FROST_ATTR, style.backdropFilter.includes("blur("));
+    setMark(el, BORDER_ATTR, hasBorder(style));
+
+    const ring = shadowRing(style.boxShadow);
+    if (ring && el.style.getPropertyValue(RING_VAR) !== ring) el.style.setProperty(RING_VAR, ring);
+    setMark(el, RING_ATTR, !!ring);
+
+    // Once flattened the gradient is gone from the computed style, so the
+    // mark stays put; dropping it would bring the gradient back and loop.
+    if (style.backgroundImage.includes("gradient(")) setMark(el, FLAT_ATTR, true);
+  }
+}
+
+function schedulePage() {
+  if (pagePending) return;
+  pagePending = true;
+  requestIdleCallback(markPage, { timeout: 1000 });
+}
+
+function applyPage(settings) {
+  const on = settings.enabled && settings.pageOn;
+  let style = document.getElementById(PAGE_STYLE_ID);
+  if (!on) {
+    pageObserver?.disconnect();
+    pageObserver = null;
+    style?.remove();
+    for (const attr of [FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR]) {
+      for (const el of document.querySelectorAll(`[${attr}]`)) el.removeAttribute(attr);
+    }
+    for (const el of document.querySelectorAll("[style]")) el.style.removeProperty(RING_VAR);
+    return;
+  }
+  if (!style) {
+    style = document.createElement("style");
+    style.id = PAGE_STYLE_ID;
+    style.textContent = PAGE_CSS;
+    document.documentElement.appendChild(style);
+  }
+  if (!pageObserver) {
+    // Sites often add a blur or shadow on scroll by swapping a class.
+    pageObserver = new MutationObserver(schedulePage);
+    pageObserver.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    });
+  }
+  schedulePage();
+}
+
 async function refreshText() {
-  applyText(effectiveSettings(await loadSettings(), hostOf(pageUrl())));
+  const settings = effectiveSettings(await loadSettings(), hostOf(pageUrl()));
+  applyText(settings);
+  applyPage(settings);
 }
 
 browser.storage.onChanged.addListener(refreshText);
 browser.runtime.onMessage.addListener((message) => {
-  if (message.type === "preview-text") applyText(message.settings);
+  if (message.type !== "preview-text") return;
+  applyText(message.settings);
+  applyPage(message.settings);
 });
 refreshText();
