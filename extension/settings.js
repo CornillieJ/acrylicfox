@@ -1,5 +1,5 @@
 const DEFAULTS = Object.freeze({
-  pageOn: false,
+  pageOn: true,
   uiTint: 0.5,
   panelTint: 0.8,
   pageTint: 0.6,
