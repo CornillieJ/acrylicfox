@@ -1,6 +1,7 @@
 uniform vec3 uiKey;
 uniform vec3 panelKey;
 uniform vec3 pageKey;
+uniform vec3 frostKey;
 uniform float uiTint;
 uniform float panelTint;
 uniform float pageTint;
@@ -37,7 +38,7 @@ float pageOpacity(vec3 c) {
 
 bool pageAt(vec2 offset) {
     vec4 c = x_TextureOffset(offset);
-    return c.a >= 0.999 && pageOpacity(c.rgb) >= 0.0;
+    return c.a >= 0.999 && (pageOpacity(c.rgb) >= 0.0 || isKey(c.rgb, frostKey));
 }
 
 void windowShader(inout vec4 color) {
@@ -46,12 +47,19 @@ void windowShader(inout vec4 color) {
 
     float opacity;
     vec3 base;
+    float grainAmount = grain;
     if (isKey(color.rgb, uiKey)) {
         base = uiKey;
         opacity = uiTint;
     } else if (isKey(color.rgb, panelKey)) {
         base = panelKey;
         opacity = panelTint;
+    } else if (pageOn > 0.5 && isKey(color.rgb, frostKey)) {
+        // content.js paints elements the site blurs behind in frostKey, so
+        // they still read as a separate frosted pane once the page is glass.
+        base = pageKey;
+        opacity = pageTint;
+        grainAmount = grain + 0.5;
     } else if (pageOn > 0.5) {
         opacity = pageOpacity(color.rgb);
         if (opacity < 0.0)
@@ -70,5 +78,5 @@ void windowShader(inout vec4 color) {
     }
 
     float noise = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    color = vec4(clamp(base + noise * grain * 0.12, 0.0, 1.0), 1.0) * opacity;
+    color = vec4(clamp(base + noise * grainAmount * 0.12, 0.0, 1.0), 1.0) * opacity;
 }
