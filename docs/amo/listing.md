@@ -18,8 +18,8 @@ as layers of glass that keep each site's structure and colours.
 
 ## Description
 
-<b>This is a companion add-on for the Acrylicfox Omarchy plugin, and it does
-nothing visible without it.</b> Install the Omarchy plugin first:
+<b>This is a companion add-on for the Acrylicfox Omarchy plugin: the glass
+itself only works with that plugin installed.</b> Install it first:
 OMARCHY_PLUGIN_LINK
 
 Acrylicfox turns Firefox into frosted acrylic glass on Omarchy (Hyprland). The
