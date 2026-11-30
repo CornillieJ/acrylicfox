@@ -60,10 +60,14 @@ rebuild it after changing the extension.
 Firefox reads the glass styles only at startup. After the restart the toolbar,
 tabs and menus are glass.
 
-### 4. Turn page glass on
+### 4. Open a page
 
-Click the Acrylicfox button in the Firefox toolbar and turn **Page glass** on.
-Reload the page if it doesn't change.
+Page glass is on by default, so any web page now turns to glass. Reload pages
+that were already open. To switch it off for a site, or everywhere, use
+**Page glass** in the Acrylicfox popup.
+
+Firefox doesn't let any extension run on its own pages or on
+`addons.mozilla.org`, so those keep their normal look.
 
 You don't need any other extension or custom CSS. Turn off other extensions
 that recolour pages (dark mode extensions): they would fight over the same
