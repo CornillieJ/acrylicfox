@@ -15,6 +15,7 @@ hl.plugin.darkwindow.load_shader("foxAcrylic", {
     panelKey = { 8 / 255, 9 / 255, 14 / 255 },
     pageKey = { 18 / 255, 14 / 255, 22 / 255 },
     frostKey = { 16 / 255, 12 / 255, 26 / 255 },
+    fieldKey = { 6 / 255, 10 / 255, 20 / 255 },
     uiTint = 0.5,
     panelTint = 0.8,
     pageTint = 0.6,
