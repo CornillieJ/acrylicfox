@@ -74,6 +74,12 @@ https://github.com/CornillieJ/acrylicfox/issues
 
 https://github.com/CornillieJ/acrylicfox
 
+## Version notes (0.3.1)
+
+- Page glass is now on by default, so a fresh install works right away.
+- Colour changes on a page no longer flicker: background and colour fades
+  switch at once, so they never pass through colours the glass can't match.
+
 ## Version notes (0.3.0)
 
 Page glass no longer needs Dark Reader or custom CSS: Acrylicfox now darkens
