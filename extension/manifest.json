@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Acrylicfox",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Frosted glass Firefox on Omarchy, with optional glass page backgrounds. Needs the Acrylicfox Omarchy plugin.",
   "homepage_url": "https://github.com/CornillieJ/acrylicfox",
   "icons": {

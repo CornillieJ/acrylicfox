@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "jeffrey.acrylicfox",
   "name": "Acrylicfox",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Jeffrey Cornillie",
   "license": "MIT",
   "description": "Frosted glass Firefox: toolbar and menus as acrylic, optional glass page backgrounds, sliders in a toolbar popup",
