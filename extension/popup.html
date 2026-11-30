@@ -21,8 +21,16 @@
 
   <div class="row toggle">
     <span>Page glass</span>
-    <label class="switch" title="Make page backgrounds glass (needs Dark Reader)">
+    <label class="switch" title="Make page backgrounds glass">
       <input type="checkbox" id="pageOn">
+      <span></span>
+    </label>
+  </div>
+
+  <div class="row toggle page">
+    <span>Text colour</span>
+    <label class="switch" title="Lighten dark text and icons so they read on glass. Bright and colourful text always keeps its colour.">
+      <input type="checkbox" id="textColor">
       <span></span>
     </label>
   </div>
@@ -31,13 +39,23 @@
     <label class="row page"><span>Page</span><input type="range" min="0" max="1" step="0.01" data-key="pageTint"><output></output></label>
     <label class="row page"><span>Cards</span><input type="range" min="0" max="1" step="0.01" data-key="cardTint"><output></output></label>
     <label class="row page" title="Page areas smaller than this stay solid, so stray pixels in photos and videos don't turn to glass. Higher also leaves a thin solid edge around text."><span>Min size</span><input type="range" min="0" max="40" step="1" data-key="minSize"><output></output></label>
-    <label class="row page" title="How far from the page colour a shade may be and still count as page. Lower keeps videos and dark photos solid; Dark Reader's cards and darker panels then stay solid too."><span>Shades</span><input type="range" min="0" max="1" step="0.01" data-key="shades"><output></output></label>
+    <label class="row page" title="How far from the page colour a shade may be and still count as page. Lower keeps videos and dark photos solid; the lighter card shades then stay solid too."><span>Shades</span><input type="range" min="0" max="1" step="0.01" data-key="shades"><output></output></label>
     <label class="row page" title="A dark shadow behind page text, so it stays readable over bright parts of the wallpaper"><span>Text shadow</span><input type="range" min="0" max="1" step="0.01" data-key="textShadow"><output></output></label>
     <label class="row"><span>Toolbar</span><input type="range" min="0" max="1" step="0.01" data-key="uiTint"><output></output></label>
     <label class="row"><span>Menus</span><input type="range" min="0" max="1" step="0.01" data-key="panelTint"><output></output></label>
     <label class="row"><span>Frost</span><input type="range" min="0" max="1" step="0.01" data-key="frost"><output></output></label>
     <label class="row"><span>Grain</span><input type="range" min="0" max="1" step="0.01" data-key="grain"><output></output></label>
   </div>
+
+  <details class="domains" id="domains">
+    <summary>Domains</summary>
+    <div class="scope" role="radiogroup" aria-label="Domain filter">
+      <button type="button" id="filter-exclude" role="radio" title="No page glass on these domains">Skip these</button>
+      <button type="button" id="filter-include" role="radio" title="Page glass only on these domains">Only these</button>
+    </div>
+    <textarea id="patterns" rows="4" spellcheck="false" placeholder="*.example.com&#10;news.example.org"></textarea>
+    <p class="hint">1 per line. *.example.com also covers example.com itself.</p>
+  </details>
 
   <footer>
     <button type="button" id="reset">Reset</button>

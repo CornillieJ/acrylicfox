@@ -88,7 +88,7 @@ dispatch() {
 # turns every later toggle around. Setting a known shader first and then
 # dispatching it again ends off from either state. Fully solid, so the
 # moment in between looks like no glass at all.
-SOLID_ARGS="uiTint=1.00 panelTint=1.00 pageTint=1.00 cardTint=1.00 pageOn=0.00 grain=0.00 .blur_amount=0.00"
+SOLID_ARGS="uiTint=1.00 panelTint=1.00 pageTint=1.00 cardTint=1.00 pageOn=0.00 grain=0.00 frost=0.00 .blur_amount=0.00"
 force_off() {
   shade "$1" "$SOLID_ARGS" >/dev/null
   shade "$1" "$SOLID_ARGS" >/dev/null
@@ -163,7 +163,7 @@ turn_off() {
 }
 
 shader_args() {
-  jq -r '"uiTint=\(.uiTint // 0.5) panelTint=\(.panelTint // 0.8) pageTint=\(.pageTint // 0.6) cardTint=\(.cardTint // 0.85) pageOn=\(if .pageOn then 1 else 0 end) grain=\(.grain // 0.5) minSize=\(.minSize // 3) shades=\(.shades // 1) .blur_amount=\(.frost // 0.75)"' <<<"$1" |
+  jq -r '"uiTint=\(.uiTint // 0.5) panelTint=\(.panelTint // 0.8) pageTint=\(.pageTint // 0.6) cardTint=\(.cardTint // 0.85) pageOn=\(if .pageOn then 1 else 0 end) grain=\(.grain // 0.5) minSize=\(.minSize // 3) shades=\(.shades // 1) frost=\(.frost // 0.3) .blur_amount=\(.frost // 0.3)"' <<<"$1" |
     awk '{ for (i = 1; i <= NF; i++) { split($i, kv, "="); printf "%s%s=%.2f", (i > 1 ? " " : ""), kv[1], kv[2] } }'
 }
 
@@ -191,7 +191,7 @@ apply() {
     turn_off
     return
   fi
-  turn_on "$(shader_args "$json")" "$(jq -r '.frost // 0.75' <<<"$json")"
+  turn_on "$(shader_args "$json")" "$(jq -r '.frost // 0.3' <<<"$json")"
 }
 
 sync_last() {

@@ -107,8 +107,39 @@ header {
   font-variant-numeric: tabular-nums;
 }
 
-.sliders .row.dim {
+.sliders .row.dim,
+.toggle.dim {
   opacity: 0.4;
+}
+
+.domains {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.domains summary {
+  cursor: pointer;
+  padding: 2px 0 6px;
+}
+
+.domains textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: 12px/1.4 ui-monospace, monospace;
+  resize: vertical;
+}
+
+.domains .hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 footer {
