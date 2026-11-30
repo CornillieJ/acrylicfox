@@ -27,6 +27,10 @@ const FILL_VAR = "--acrylicfox-fill";
 const STROKE_VAR = "--acrylicfox-stroke";
 const DEFAULT_TEXT = "rgb(232, 230, 238)";
 const RECOLOR_ATTR = "data-acrylicfox-recolor";
+const CLIP_ATTR = "data-acrylicfox-clip";
+const SCRIM_ATTR = "data-acrylicfox-scrim";
+const SAMPLE_ATTR = "data-acrylicfox-sample";
+const DIM_ATTR = "data-acrylicfox-dim";
 const FIELD_SELECTOR = [
   'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"], [type="image"], [type="hidden"])',
   "textarea",
@@ -50,6 +54,10 @@ const POPUP_KEY = "rgb(36, 28, 44)";
 // Every marked rule has the same specificity, so the later one wins.
 const ON = `:root[${ACTIVE_ATTR}]`;
 const FREE = `:not(:where([${PLAYER_ATTR}] *))`;
+// Everything behind an open modal dims; the modal itself stays as it is.
+const OUTSIDE_MODAL = `:not(:where([${POPUP_ATTR}], [${POPUP_ATTR}] *, dialog:modal, dialog:modal *))`;
+// Lifted for a moment while an animated background is read.
+const LIVE = `:not(:where([${SAMPLE_ATTR}]))`;
 // Text and icon colours, behind the popup's Text colour switch.
 const RC = `${ON}[${RECOLOR_ATTR}]`;
 const PAGE_CSS = `
@@ -57,22 +65,26 @@ ${ON} { color-scheme: dark !important; }
 ${RC} { color: ${DEFAULT_TEXT}; }
 ${ON}, ${ON} > body { background-color: ${PAGE_KEY} !important; }
 ${RC} > body, ${RC} body *${FREE} { color: inherit !important; }
-${ON} body *${FREE} { background-color: transparent !important; }
+${ON} body *${FREE}${LIVE} { background-color: transparent !important; }
 ${ON} div${FREE}::before, ${ON} div${FREE}::after { background-color: ${PAGE_KEY} !important; backdrop-filter: none !important; }
 ${ON} [${BEFORE_ATTR}="tint"]::before { background: var(${BEFORE_VAR}) !important; opacity: 1 !important; }
 ${ON} [${AFTER_ATTR}="tint"]::after { background: var(${AFTER_VAR}) !important; opacity: 1 !important; }
 ${ON} [${BEFORE_ATTR}="clear"]::before, ${ON} [${AFTER_ATTR}="clear"]::after { background: none !important; }
 ${RC} [${TEXT_ATTR}] { color: var(${TEXT_VAR}) !important; }
+${ON} [${CLIP_ATTR}] { text-shadow: none !important; }
 ${RC} [${FILL_ATTR}] { fill: var(${FILL_VAR}) !important; }
 ${RC} [${STROKE_ATTR}] { stroke: var(${STROKE_VAR}) !important; }
 ${ON} [${BORDER_ATTR}] { border-width: 2px !important; border-color: var(${BORDER_VAR}) !important; }
 ${ON} [${RING_ATTR}] { box-shadow: inset 0 0 0 2px var(${RING_VAR}) !important; }
-${ON} [${CARD_ATTR}] { background-color: var(${CARD_VAR}) !important; }
+${ON} [${CARD_ATTR}]${LIVE} { background-color: var(${CARD_VAR}) !important; }
 ${ON} [${FLAT_ATTR}] { background-image: none !important; background-color: ${PAGE_KEY} !important; }
 ${ON} [${FROST_ATTR}] { background: ${FROST_KEY} !important; }
-${ON} [${TINT_ATTR}] { background-image: none !important; background-color: var(${TINT_VAR}) !important; }
+${ON} [${TINT_ATTR}]${LIVE} { background-image: none !important; background-color: var(${TINT_VAR}) !important; }
 ${ON} [${FIELD_ATTR}] { background-image: none !important; background-color: ${FIELD_KEY} !important; }
 ${ON} [${POPUP_ATTR}] { background-image: none !important; background-color: ${POPUP_KEY} !important; }
+${ON} [${SCRIM_ATTR}], ${ON} ::backdrop { background: transparent !important; backdrop-filter: none !important; }
+${ON}[${DIM_ATTR}] body *${FREE}${OUTSIDE_MODAL} { -webkit-text-fill-color: rgb(from currentColor r g b / 0.45) !important; }
+${ON}[${DIM_ATTR}] :is(img, svg, canvas, picture)${OUTSIDE_MODAL} { filter: brightness(0.45) !important; }
 ${ON} :is([${CARD_ATTR}], [${FLAT_ATTR}], [${FROST_ATTR}], [${TINT_ATTR}], [${FIELD_ATTR}], [${POPUP_ATTR}]) { backdrop-filter: none !important; }
 `;
 
@@ -127,6 +139,9 @@ const context = new WeakMap();
 let pageLightness = 1;
 let appMode = false;
 let recolor = true;
+// Elements whose background is animated: their tint is re-read while it runs.
+const live = new Set();
+let liveTimer = null;
 
 function setMark(el, attr, on) {
   if (on !== el.hasAttribute(attr)) el.toggleAttribute(attr, on);
@@ -159,6 +174,57 @@ const DIALOG_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [a
 
 // Fixed elements that aren't a top bar or a full-screen dimming layer. The
 // outermost one is enough; nested ones would stack lighter shades.
+// A fixed layer over the whole window with a see-through dark or grey
+// background is a dimming layer behind a modal.
+function isScrim(el, style, background) {
+  if (style.position !== "fixed") return false;
+  const c = parseColor(background);
+  if (!c || c.a < 0.1 || c.a > 0.95 || isColourful(c)) return false;
+  const rect = el.getBoundingClientRect();
+  return rect.width >= innerWidth * 0.9 && rect.height >= innerHeight * 0.9;
+}
+
+function hasAnimatedBackground(el) {
+  return el.getAnimations().some((animation) =>
+    animation.effect?.getKeyframes?.().some((frame) => "backgroundColor" in frame || "background" in frame),
+  );
+}
+
+// The shader darkens the glass too, so the background script needs to know.
+let dimmed = false;
+function updateDim() {
+  const on = !!document.querySelector(`[${SCRIM_ATTR}], dialog:modal`);
+  setMark(document.documentElement, DIM_ATTR, on);
+  if (on === dimmed || window !== window.top) return;
+  dimmed = on;
+  browser.runtime.sendMessage({ type: "dim", value: on ? 1 : 0 }).catch(() => {});
+}
+
+// Lifts the keys off every animated element at once, reads the colours the
+// animation shows right now, and puts the keys back with the new hue.
+function sampleLive() {
+  for (const el of live) if (!el.isConnected || !el.hasAttribute(TINT_ATTR)) live.delete(el);
+  if (!live.size) {
+    clearInterval(liveTimer);
+    liveTimer = null;
+    return;
+  }
+  const els = [...live];
+  for (const el of els) el.setAttribute(SAMPLE_ATTR, "");
+  const colors = els.map((el) => getComputedStyle(el).backgroundColor);
+  for (const el of els) el.removeAttribute(SAMPLE_ATTR);
+  els.forEach((el, i) => setVar(el, TINT_VAR, colorTint(colors[i], context.get(el)?.depth ?? 1)));
+}
+
+function watchLive(el, on) {
+  if (!on) {
+    live.delete(el);
+    return;
+  }
+  live.add(el);
+  liveTimer ??= setInterval(sampleLive, 250);
+}
+
 function isPopup(el, style) {
   if (el.parentElement?.closest(`[${POPUP_ATTR}]`)) return false;
   if (el.matches(DIALOG_SELECTOR)) return true;
@@ -175,10 +241,15 @@ function tintKey(hue, strong, layer) {
   return `rgb(${40 + 4 * (Math.round(hue / 30) % 12)}, ${6 + 4 * Math.min(layer, 3)}, ${strong ? 30 : 34})`;
 }
 
+// Computed colours come as rgb()/rgba(), or as color(srgb …) with 0 to 1
+// channels where the site used color-mix() or a wide-gamut colour.
+const COLOR_PATTERN = /rgba?\([^)]*\)|color\(srgb [^)]*\)/g;
+
 function parseColor(color) {
-  const parts = color.match(/^rgba?\(([^)]*)\)$/)?.[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);
+  const srgb = color.match(/^color\(srgb ([^)]*)\)$/);
+  const parts = (srgb?.[1] ?? color.match(/^rgba?\(([^)]*)\)$/)?.[1])?.split(/[\s,/]+/).filter(Boolean).map(parseFloat);
   if (!parts) return null;
-  const [r, g, b] = parts.slice(0, 3).map((v) => v / 255);
+  const [r, g, b] = parts.slice(0, 3).map((v) => (srgb ? v : v / 255));
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const d = max - min;
@@ -201,8 +272,15 @@ function colorTint(color, layer) {
   return tintKey(c.h, c.a >= 0.3 && c.d >= 0.2, layer);
 }
 
+// Hue of the colour that gave an element its tint, for frosted panes on it.
+function hueOf(original, parent) {
+  const colours = [original.background, ...(original.image.match(COLOR_PATTERN) ?? [])];
+  const c = colours.map(parseColor).find((p) => p && p.a >= 0.05 && isColourful(p));
+  return c ? c.h : parent.hue;
+}
+
 function backgroundTint(color, image, layer) {
-  return colorTint(color, layer) ?? image.match(/rgba?\([^)]*\)/g)?.map((c) => colorTint(c, layer)).find(Boolean) ?? null;
+  return colorTint(color, layer) ?? image.match(COLOR_PATTERN)?.map((c) => colorTint(c, layer)).find(Boolean) ?? null;
 }
 
 const hsl = (c, l, a = c.a) => `hsl(${c.h.toFixed(0)} ${(c.s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}% / ${a})`;
@@ -225,16 +303,17 @@ const brightness = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 function textColor(color) {
   const c = parseColor(color);
   if (!c) return null;
-  if (brightness(hslToRgb(c.h, c.s, c.l)) >= 0.4) return color;
-  if (!isColourful(c)) return hsl(c, 1 - c.l);
+  if (brightness(hslToRgb(c.h, c.s, c.l)) >= 0.5) return color;
+  // Greys keep their order: black turns near-white, mid-grey a softer light grey.
+  if (!isColourful(c)) return hsl(c, 0.55 + 0.4 * (1 - c.l));
   let l = c.l;
-  while (l < 0.9 && brightness(hslToRgb(c.h, c.s, l)) < 0.5) l += 0.02;
+  while (l < 0.9 && brightness(hslToRgb(c.h, c.s, l)) < 0.58) l += 0.02;
   return hsl(c, l);
 }
 
 // Must stay on the shader's line of page shades: red 2k keeps it even. Each
 // layer up is a step less see-through; popups (k = 18) stay above all of them.
-const CARD_STEPS = [13, 16, 17];
+const CARD_STEPS = [12, 15, 17];
 function cardKey(layer) {
   const k = CARD_STEPS[Math.min(layer, CARD_STEPS.length) - 1];
   return `rgb(${2 * k}, ${Math.round((14 * k) / 9)}, ${Math.round((22 * k) / 9)})`;
@@ -297,6 +376,8 @@ function originalColors(elements) {
       stroke: icon ? style.stroke : null,
       background: style.backgroundColor,
       image: style.backgroundImage,
+      blur: style.backdropFilter.includes("blur("),
+      clip: style.backgroundClip === "text",
       text: style.color,
       border: style.borderTopColor,
       before: pseudoStyle(el, "::before"),
@@ -331,7 +412,7 @@ function scanTargets() {
   return roots.flatMap((root) => [root, ...root.querySelectorAll("*")]);
 }
 
-const MARKS = [FILL_ATTR, STROKE_ATTR, BEFORE_ATTR, AFTER_ATTR, FIELD_ATTR, FORCED_ATTR, FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR, POPUP_ATTR, TINT_ATTR, CARD_ATTR, TEXT_ATTR];
+const MARKS = [SCRIM_ATTR, CLIP_ATTR, FILL_ATTR, STROKE_ATTR, BEFORE_ATTR, AFTER_ATTR, FIELD_ATTR, FORCED_ATTR, FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR, POPUP_ATTR, TINT_ATTR, CARD_ATTR, TEXT_ATTR];
 
 function clearMarks(el) {
   if (el.hasAttribute(FORCED_ATTR)) el.style.removeProperty("background-color");
@@ -373,6 +454,12 @@ function isApp() {
 }
 
 function clearPage() {
+  live.clear();
+  document.documentElement.removeAttribute(DIM_ATTR);
+  if (dimmed) {
+    dimmed = false;
+    browser.runtime.sendMessage({ type: "dim", value: 0 }).catch(() => {});
+  }
   document.documentElement.removeAttribute(ACTIVE_ATTR);
   document.documentElement.removeAttribute(RECOLOR_ATTR);
   for (const el of document.querySelectorAll(`[${FORCED_ATTR}]`)) el.style.removeProperty("background-color");
@@ -411,7 +498,14 @@ function markPage() {
   elements.forEach((el, i) => {
     const style = getComputedStyle(el);
     const original = originals[i];
-    const parent = context.get(el.parentElement) ?? { text: null, fill: null, stroke: null, depth: 0 };
+    const parent = context.get(el.parentElement) ?? {
+      text: null,
+      fill: null,
+      stroke: null,
+      depth: 0,
+      surface: pageLightness,
+      hue: null,
+    };
     const layer = parent.depth + 1;
     if (el.closest(`[${PLAYER_ATTR}]`)) {
       clearMarks(el);
@@ -419,7 +513,19 @@ function markPage() {
       return;
     }
 
-    setMark(el, FROST_ATTR, style.backdropFilter.includes("blur("));
+    // Opacity or a filter blends a key colour into one the shader can't
+    // match, so those surfaces stay transparent. A running fade is left out:
+    // it ends at full opacity.
+    const faded =
+      parent.faded ||
+      style.filter !== "none" ||
+      (parseFloat(style.opacity) < 0.99 && el.getAnimations().length === 0);
+    // Gradient text is drawn through its background; that stays the site's.
+    const keyed = !faded && !original.clip;
+    setMark(el, CLIP_ATTR, original.clip);
+
+    const scrim = keyed && isScrim(el, style, original.background);
+    setMark(el, SCRIM_ATTR, scrim);
 
     const ring = shadowRing(style.boxShadow);
     setVar(el, RING_VAR, ring);
@@ -430,26 +536,36 @@ function markPage() {
     setMark(el, BORDER_ATTR, bordered);
 
     const root = el === document.documentElement || el === document.body;
-    const tint = backgroundTint(original.background, original.image, layer);
+    // A blurred pane over a coloured surface becomes frosted glass in that
+    // colour, one layer up; elsewhere it gets the neutral frost key.
+    const frost = keyed && !scrim && original.blur;
+    const tint =
+      keyed && !scrim
+        ? (backgroundTint(original.background, original.image, layer) ??
+          (frost && parent.hue !== null ? tintKey(parent.hue, false, layer) : null))
+        : null;
     setVar(el, TINT_VAR, tint);
     setMark(el, TINT_ATTR, !!tint);
-    setMark(el, FLAT_ATTR, !tint && original.image.includes("gradient("));
+    setMark(el, FROST_ATTR, frost && !tint);
+    setMark(el, FLAT_ATTR, keyed && !scrim && !tint && original.image.includes("gradient("));
+    watchLive(el, !!tint && hasAnimatedBackground(el));
 
-    // A grey surface that differs from the page, or a box drawn by its
-    // outline, is a layer: each one up is a step less see-through than the
-    // one it sits on.
     // Fields count only when they show as a box: an invisible input laid
     // over other content (to catch typing) must stay invisible.
     const bg = parseColor(original.background);
-    const field = el.matches(FIELD_SELECTOR) && ((bg && bg.a >= 0.05) || bordered);
-    const card =
-      !root && !tint && !field && ((bg && bg.a >= 0.5 && Math.abs(bg.l - pageLightness) > 0.012) || isBox(el, style, !!ring));
+    const field = keyed && el.matches(FIELD_SELECTOR) && ((bg && bg.a >= 0.05) || bordered);
+    // A grey surface that differs from the page, or a box drawn by its
+    // outline, is a layer: each one up is a step less see-through than the
+    // one it sits on.
+    const opaque = bg && bg.a >= 0.5;
+    const differs = opaque && (Math.abs(bg.l - pageLightness) > 0.012 || Math.abs(bg.l - parent.surface) > 0.012);
+    const card = keyed && !root && !scrim && !tint && !field && (differs || isBox(el, style, !!ring));
     if (card) setVar(el, CARD_VAR, cardKey(layer));
     setMark(el, CARD_ATTR, !!card);
 
     // A background layer behind html or body is the page's own background.
-    markPseudo(el, BEFORE_ATTR, BEFORE_VAR, original.before, root ? 0 : layer);
-    markPseudo(el, AFTER_ATTR, AFTER_VAR, original.after, root ? 0 : layer);
+    markPseudo(el, BEFORE_ATTR, BEFORE_VAR, keyed ? original.before : null, root ? 0 : layer);
+    markPseudo(el, AFTER_ATTR, AFTER_VAR, keyed ? original.after : null, root ? 0 : layer);
 
     // Colour inherits, so only elements that set their own need one.
     const ownText = recolor && original.text !== parent.text;
@@ -463,7 +579,7 @@ function markPage() {
     }
 
     setMark(el, FIELD_ATTR, field);
-    const popup = isPopup(el, style);
+    const popup = keyed && isPopup(el, style);
     setMark(el, POPUP_ATTR, popup);
     const surface = card || !!tint || popup;
     context.set(el, {
@@ -471,13 +587,18 @@ function markPage() {
       fill: original.fill,
       stroke: original.stroke,
       depth: surface ? layer : parent.depth,
+      surface: opaque ? bg.l : parent.surface,
+      hue: tint ? hueOf(original, parent) : parent.hue,
+      faded,
     });
   });
   forceBackgrounds(elements);
+  updateDim();
 }
 
 // Same order as PAGE_CSS: the first match is the rule that wins there.
 function expectedBackground(el) {
+  if (el.hasAttribute(SCRIM_ATTR)) return "rgba(0, 0, 0, 0)";
   if (el.hasAttribute(POPUP_ATTR)) return POPUP_KEY;
   if (el.hasAttribute(FIELD_ATTR)) return FIELD_KEY;
   if (el.hasAttribute(TINT_ATTR)) return el.style.getPropertyValue(TINT_VAR);
@@ -552,7 +673,7 @@ function applyPage(settings) {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["class"],
+      attributeFilter: ["class", "open"],
     });
   }
   fullScan = true;

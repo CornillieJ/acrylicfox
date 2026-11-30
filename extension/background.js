@@ -30,15 +30,24 @@ async function updateIcon(tabId, settings) {
   await browser.browserAction.setIcon({ tabId, path }).catch(() => {});
 }
 
+// Tabs with an open modal; the shader darkens their page while it shows.
+const dimmedTabs = new Set();
+
 async function refresh() {
   const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
   const all = await loadSettings();
   const settings = effectiveSettings(all, tab ? hostOf(tab.url) : "");
-  send(settings);
+  send({ ...settings, dim: tab && dimmedTabs.has(tab.id) ? 1 : 0 });
   if (tab) updateIcon(tab.id, settings);
 }
 
-browser.runtime.onMessage.addListener((message) => {
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (message.type === "dim" && sender.tab) {
+    if (message.value) dimmedTabs.add(sender.tab.id);
+    else dimmedTabs.delete(sender.tab.id);
+    if (sender.tab.active) refresh();
+    return;
+  }
   if (message.type === "preview") {
     send(message.settings);
     browser.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => {
@@ -50,8 +59,12 @@ browser.runtime.onMessage.addListener((message) => {
 browser.storage.onChanged.addListener(refresh);
 browser.tabs.onActivated.addListener(refresh);
 browser.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.url) refresh();
+  if (change.url) {
+    dimmedTabs.delete(tabId);
+    refresh();
+  }
 });
+browser.tabs.onRemoved.addListener((tabId) => dimmedTabs.delete(tabId));
 browser.windows.onFocusChanged.addListener((windowId) => {
   if (windowId !== browser.windows.WINDOW_ID_NONE) refresh();
 });

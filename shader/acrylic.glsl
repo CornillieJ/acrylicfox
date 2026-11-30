@@ -13,6 +13,8 @@ uniform float grain;
 uniform float frost;
 uniform float minSize;
 uniform float shades;
+uniform float dim;
+uniform float brightness;
 
 // A step and a half of slack: Firefox blends faint overlays (hover, separators) into a block.
 // Keys have an even red value and acrylicfox-content.css makes video red odd,
@@ -36,11 +38,10 @@ float layerGrain(float level) {
 }
 
 // How far up the card shades a page pixel sits, from 0 (the page itself) to 1.
-// The square root spreads the first layers apart, so a card on the page
-// already stands out clearly.
+// content.js uses 3 even steps for nested cards; the 3rd reaches 1.
 float cardLevel(vec3 c) {
     float lift = cardRange / (pageKey.b * 255.0);
-    return sqrt(clamp((c.b / pageKey.b - 1.0) / lift, 0.0, 1.0));
+    return clamp((c.b / pageKey.b - 1.0) / (lift * 0.75), 0.0, 1.0);
 }
 
 // Opacity for a pixel content.js painted as page background, or -1.
@@ -105,12 +106,19 @@ void windowShader(inout vec4 color) {
     float hue;
     float strength;
     float layer;
+    // While a modal dims the page, everything but the modal itself darkens.
+    bool dimmed = true;
+    bool onPage = true;
     if (isKey(color.rgb, uiKey)) {
         base = uiKey;
         opacity = uiTint;
+        dimmed = false;
+        onPage = false;
     } else if (isKey(color.rgb, panelKey)) {
         base = panelKey;
         opacity = panelTint;
+        dimmed = false;
+        onPage = false;
     } else if (pageOn > 0.5 && (hue = tintHue(color.rgb, strength, layer)) >= 0.0) {
         float level = clamp(0.3 * layer + 0.15 * strength, 0.0, 1.0);
         base = mix(pageKey, hueColor(hue), 0.6 * strength);
@@ -144,10 +152,22 @@ void windowShader(inout vec4 color) {
         float level = cardLevel(color.rgb);
         base = layerHaze(color.rgb, level);
         grainAmount = layerGrain(level);
+        // The popup key is exactly twice the page key.
+        dimmed = color.b / pageKey.b < 1.95;
     } else {
         return;
     }
 
+    if (dimmed && dim > 0.0) {
+        base *= 1.0 - 0.55 * dim;
+        opacity = mix(opacity, 1.0, 0.35 * dim);
+    }
+
     float noise = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     color = vec4(clamp(base + noise * grainAmount * 0.12, 0.0, 1.0), 1.0) * opacity;
+    // Brightness darkens the wallpaper behind the page: alpha covers more of
+    // the backdrop while the glass adds no extra colour. Toolbar and menus
+    // keep the full backdrop.
+    if (onPage)
+        color.a = opacity + (1.0 - opacity) * (1.0 - brightness);
 }

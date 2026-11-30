@@ -10,6 +10,7 @@ const DEFAULTS = Object.freeze({
   shades: 1,
   textShadow: 0.5,
   textColor: true,
+  brightness: 1,
 });
 
 // "exclude": no page glass on matching domains. "include": page glass only there.
