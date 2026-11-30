@@ -4,15 +4,21 @@ const FROST_ATTR = "data-acrylicfox-frost";
 const RING_ATTR = "data-acrylicfox-ring";
 const BORDER_ATTR = "data-acrylicfox-border";
 const FLAT_ATTR = "data-acrylicfox-flat";
+const POPUP_ATTR = "data-acrylicfox-popup";
 const RING_VAR = "--acrylicfox-ring";
 // Must match frostKey and pageKey in hypr/acrylicfox.lua.
 const FROST_KEY = "rgb(16, 12, 26)";
 const PAGE_KEY = "rgb(18, 14, 22)";
+// Exactly 2x the page key: the shader reads it as a card shade, so it turns
+// into lighter, more opaque glass. Lower the Shades slider far enough and it
+// falls out of the card range and shows solid, which still stands out.
+const POPUP_KEY = "rgb(36, 28, 44)";
 const PAGE_CSS = `
 :root [${FROST_ATTR}] { background: ${FROST_KEY} !important; }
 :root [${RING_ATTR}] { box-shadow: inset 0 0 0 2px var(${RING_VAR}) !important; }
 :root [${BORDER_ATTR}] { border-width: 2px !important; }
 :root [${FLAT_ATTR}] { background-image: none !important; background-color: ${PAGE_KEY} !important; }
+:root [${POPUP_ATTR}] { background-image: none !important; background-color: ${POPUP_KEY} !important; }
 `;
 
 // The shadow flips with the text: black behind light text, white behind dark
@@ -76,6 +82,20 @@ function hasBorder(style) {
   );
 }
 
+const DIALOG_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"], :popover-open';
+
+// Fixed elements that aren't a top bar or a full-screen dimming layer. The
+// outermost one is enough; nested ones would stack lighter shades.
+function isPopup(el, style) {
+  if (el.parentElement?.closest(`[${POPUP_ATTR}]`)) return false;
+  if (el.matches(DIALOG_SELECTOR)) return true;
+  if (style.position !== "fixed") return false;
+  const rect = el.getBoundingClientRect();
+  if (rect.width < 1 || rect.height < 1) return false;
+  if (rect.width >= innerWidth * 0.9 && rect.height >= innerHeight * 0.9) return false;
+  return !(rect.top <= 0 && rect.height < innerHeight * 0.2);
+}
+
 function markPage() {
   pagePending = false;
   for (const el of document.querySelectorAll("*")) {
@@ -90,6 +110,7 @@ function markPage() {
     // Once flattened the gradient is gone from the computed style, so the
     // mark stays put; dropping it would bring the gradient back and loop.
     if (style.backgroundImage.includes("gradient(")) setMark(el, FLAT_ATTR, true);
+    setMark(el, POPUP_ATTR, isPopup(el, style));
   }
 }
 
@@ -106,7 +127,7 @@ function applyPage(settings) {
     pageObserver?.disconnect();
     pageObserver = null;
     style?.remove();
-    for (const attr of [FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR]) {
+    for (const attr of [FROST_ATTR, RING_ATTR, BORDER_ATTR, FLAT_ATTR, POPUP_ATTR]) {
       for (const el of document.querySelectorAll(`[${attr}]`)) el.removeAttribute(attr);
     }
     for (const el of document.querySelectorAll("[style]")) el.style.removeProperty(RING_VAR);
@@ -119,7 +140,7 @@ function applyPage(settings) {
     document.documentElement.appendChild(style);
   }
   if (!pageObserver) {
-    // Sites often add a blur or shadow on scroll by swapping a class.
+    // Sites often add a blur or shadow on scroll, or open a popup, by swapping a class.
     pageObserver = new MutationObserver(schedulePage);
     pageObserver.observe(document.documentElement, {
       subtree: true,
