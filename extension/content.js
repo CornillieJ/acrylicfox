@@ -375,7 +375,10 @@ function markPseudo(el, attr, name, pseudo, layer, parent) {
   const key = pseudo?.layer ? layerKey(pseudo, layer, parent) : null;
   if (key) setVar(el, name, key);
   const drawn = pseudo && (pseudo.layer || pseudo.image.includes("gradient("));
-  setValue(el, attr, key ? "paint" : drawn ? "clear" : null);
+  // An overlay with no background (a ring, an icon) must stay see-through, or
+  // the page rule for div pseudo-elements covers its element.
+  const bare = pseudo && pseudo.image === "none" && !(parseColor(pseudo.background)?.a > 0);
+  setValue(el, attr, key ? "paint" : drawn || bare ? "clear" : null);
   return !!key;
 }
 
