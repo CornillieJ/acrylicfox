@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Acrylicfox",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Frosted glass Firefox on Omarchy: acrylic toolbar and menus, and web pages as layered glass that keep their colours.",
   "homepage_url": "https://github.com/CornillieJ/acrylicfox",
   "icons": {

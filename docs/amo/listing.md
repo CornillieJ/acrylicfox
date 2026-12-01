@@ -74,6 +74,11 @@ https://github.com/CornillieJ/acrylicfox/issues
 
 https://github.com/CornillieJ/acrylicfox
 
+## Version notes (0.3.2)
+
+- Overlays drawn with ::before or ::after that have no background (a ring
+  around a card, for example) stay see-through instead of hiding their card.
+
 ## Version notes (0.3.1)
 
 - Page glass is now on by default, so a fresh install works right away.
