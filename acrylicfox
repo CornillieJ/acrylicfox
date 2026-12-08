@@ -53,7 +53,9 @@ ensure_darkwindow() {
   [[ -f $DARKWINDOW_SO ]] || "$ALPHA_BLACK" release-others >/dev/null 2>&1
   hyprctl plugin list | grep -q "Hypr-DarkWindow" && return
   [[ -f $DARKWINDOW_SO ]] || fail "Hypr-DarkWindow isn't built yet. Run Alpha Black once to build it."
-  hyprctl plugin load "$DARKWINDOW_SO" >/dev/null || fail "Failed to load Hypr-DarkWindow"
+  # hyprctl exits 0 even when the load fails, e.g. on an API version mismatch.
+  hyprctl plugin load "$DARKWINDOW_SO" >/dev/null
+  hyprctl plugin list | grep -q "Hypr-DarkWindow" || fail "Hypr-DarkWindow doesn't load on this Hyprland. Rebuild it with Alpha Black."
   hyprctl reload >/dev/null
 }
 
