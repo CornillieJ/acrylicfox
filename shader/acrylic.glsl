@@ -143,10 +143,17 @@ void windowShader(inout vec4 color) {
             return;
         // Backgrounds are flat; a photo or video only hits these colours in
         // scattered pixels, so a pixel needs most of its neighbours to match.
+        // Matching both sides along any one line is enough: next to a letter the
+        // line running along the stroke stays on background. Counting matches
+        // instead left a solid copy of the text r away.
         if (minSize > 0.0) {
             float r = minSize * x_MonitorScale;
-            int n = int(pageAt(vec2(r, 0.0))) + int(pageAt(vec2(-r, 0.0))) + int(pageAt(vec2(0.0, r))) + int(pageAt(vec2(0.0, -r)));
-            if (n < 3)
+            float d = r * 0.7071;
+            bool even = (pageAt(vec2(r, 0.0)) && pageAt(vec2(-r, 0.0)))
+                     || (pageAt(vec2(0.0, r)) && pageAt(vec2(0.0, -r)))
+                     || (pageAt(vec2(d, d)) && pageAt(vec2(-d, -d)))
+                     || (pageAt(vec2(d, -d)) && pageAt(vec2(-d, d)));
+            if (!even)
                 return;
         }
         float level = cardLevel(color.rgb);
