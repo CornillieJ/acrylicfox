@@ -74,6 +74,13 @@ https://github.com/CornillieJ/acrylicfox/issues
 
 https://github.com/CornillieJ/acrylicfox
 
+## Version notes (1.0.0)
+
+- Embedded video players (YouTube, Vimeo and others in a frame) stay solid,
+  with their black bars and start screen.
+- Players that keep their video in a shadow root are recognised too.
+- Play, pause and hover on a video no longer make the page hang for a moment.
+
 ## Version notes (0.3.2)
 
 - Overlays drawn with ::before or ::after that have no background (a ring
