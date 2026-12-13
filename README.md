@@ -187,7 +187,8 @@ pages the extension does the painting:
   open, text and images behind it dim and the shader darkens the glass, while
   the modal stays bright.
 - **Leaves media alone.** Video players and their controls keep their own
-  look. A canvas that fills most of the window (a game, a 3D scene) means the
+  look, black bars included. So do embedded players (YouTube, Vimeo and others
+  in a frame), also before you press play. A canvas that fills most of the window (a game, a 3D scene) means the
   page gets no glass at all.
 - **Keeps up with the page.** New elements and class changes are picked up
   within half a second. Animated backgrounds are read again while they run.

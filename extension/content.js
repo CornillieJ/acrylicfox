@@ -31,6 +31,7 @@ const RECOLOR_ATTR = "data-acrylicfox-recolor";
 const CLIP_ATTR = "data-acrylicfox-clip";
 const SCRIM_ATTR = "data-acrylicfox-scrim";
 const SAMPLE_ATTR = "data-acrylicfox-sample";
+const EMBED_ATTR = "data-acrylicfox-embed";
 const DIM_ATTR = "data-acrylicfox-dim";
 const LINE_ATTR = "data-acrylicfox-line";
 const LINE_VAR = "--acrylicfox-line";
@@ -60,7 +61,7 @@ const STILL_CSS = "*, *::before, *::after { transition: none !important; }";
 
 // Every marked rule has the same specificity, so the later one wins.
 const ON = `:root[${ACTIVE_ATTR}]`;
-const FREE = `:not(:where([${PLAYER_ATTR}] *))`;
+const FREE = `:not(:where([${PLAYER_ATTR}], [${PLAYER_ATTR}] *))`;
 // Everything behind an open modal dims; the modal itself stays as it is.
 const OUTSIDE_MODAL = `:not(:where([${POPUP_ATTR}], [${POPUP_ATTR}] *, dialog:modal, dialog:modal *))`;
 // Lifted for a moment while an animated background is read.
@@ -69,6 +70,8 @@ const LIVE = `:not(:where([${SAMPLE_ATTR}]))`;
 const RC = `${ON}[${RECOLOR_ATTR}]`;
 const PAGE_CSS = `
 ${ON} { color-scheme: dark !important; }
+/* Firefox puts white behind a frame whose colour scheme differs from its page's. */
+:root[${EMBED_ATTR}] { color-scheme: dark !important; }
 ${RC} { color: ${DEFAULT_TEXT}; }
 ${ON}, ${ON} > body { background-color: ${PAGE_KEY} !important; }
 ${RC} > body, ${RC} body *${FREE} { color: inherit !important; }
@@ -465,24 +468,85 @@ function sameSize(a, b) {
   return a.width <= b.width * 1.15 && a.height <= b.height * 1.15;
 }
 
+// querySelectorAll stops at shadow roots, and many players keep their video in
+// one. Each root found gets its own observer, because the page's doesn't see
+// changes inside it either.
+const shadowRoots = new Map();
+// Custom elements get their shadow root once their script has run.
+const undefinedHosts = new Set();
+
+function findShadow(el) {
+  if (!el.localName.includes("-")) return;
+  const root = el.openOrClosedShadowRoot;
+  if (!root) {
+    if (el.matches(":not(:defined)")) undefinedHosts.add(el);
+    return;
+  }
+  undefinedHosts.delete(el);
+  if (shadowRoots.has(root)) return;
+  const look = () => {
+    for (const inner of root.querySelectorAll("*")) findShadow(inner);
+    if (root.querySelector("video")) schedulePage();
+  };
+  const observer = new MutationObserver(look);
+  observer.observe(root, { childList: true, subtree: true });
+  shadowRoots.set(root, observer);
+  look();
+}
+
+function forgetShadows(all) {
+  for (const [root, observer] of shadowRoots) {
+    if (!all && root.host.isConnected) continue;
+    observer.disconnect();
+    shadowRoots.delete(root);
+  }
+  for (const el of undefinedHosts) if (all || !el.isConnected) undefinedHosts.delete(el);
+}
+
+function findVideos() {
+  forgetShadows(false);
+  for (const el of undefinedHosts) findShadow(el);
+  return [document, ...shadowRoots.keys()].flatMap((root) => [...root.querySelectorAll("video")]);
+}
+
 // Player controls sit on top of the video: a key colour there would cut a
 // glass hole into it. The player is the highest box around a video that is
 // still about the video's size.
-function markPlayers() {
+function markPlayers(videos) {
   let added = false;
-  for (const video of document.querySelectorAll("video")) {
+  for (const video of videos) {
     const rect = video.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) continue;
     let root = video;
-    while (root.parentElement && root.parentElement !== document.body && sameSize(root.parentElement.getBoundingClientRect(), rect)) {
-      root = root.parentElement;
+    for (;;) {
+      const parent = root.parentElement ?? root.getRootNode().host;
+      if (!parent || parent === document.body || !sameSize(parent.getBoundingClientRect(), rect)) break;
+      root = parent;
     }
-    if (!root.hasAttribute(PLAYER_ATTR)) {
+    // The page rules don't reach into a shadow root, so a mark there does nothing.
+    if (root.getRootNode() === document && !root.hasAttribute(PLAYER_ATTR)) {
       root.setAttribute(PLAYER_ATTR, "");
       added = true;
     }
   }
   return added;
+}
+
+// An embedded player is a page of its own: glass there would show through its
+// black bars and its start screen. Many only add the video after a click, so a
+// frame that may go full screen also counts by a box named after a player.
+// Stays true once found, so an end screen doesn't turn to glass.
+const PLAYER_BOX = ["player", "video"].map((name) => `body [class*="${name}" i], body [id*="${name}" i]`).join(", ");
+let embedded = false;
+function isEmbed(videos) {
+  if (embedded || window === window.top) return embedded;
+  const boxes = document.fullscreenEnabled ? [...videos, ...document.querySelectorAll(PLAYER_BOX)] : videos;
+  const area = innerWidth * innerHeight;
+  embedded = area > 0 && boxes.some((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.width * rect.height >= area * 0.6 && rect.height <= innerHeight * 1.15;
+  });
+  return embedded;
 }
 
 // A canvas filling most of the window is a full app (a game, a 3D scene): it
@@ -498,6 +562,7 @@ function isApp() {
 function clearPage() {
   live.clear();
   document.documentElement.removeAttribute(DIM_ATTR);
+  document.documentElement.removeAttribute(EMBED_ATTR);
   if (dimmed) {
     dimmed = false;
     browser.runtime.sendMessage({ type: "dim", value: 0 }).catch(() => {});
@@ -519,18 +584,30 @@ function markPage() {
   pagePending = false;
   lastScan = performance.now();
   if (!document.body || !document.getElementById(PAGE_STYLE_ID)) return;
+  const videos = findVideos();
+  if (isEmbed(videos)) {
+    // Nothing left to do here, so stop watching the player.
+    stopWatching();
+    clearPage();
+    document.documentElement.setAttribute(EMBED_ATTR, "");
+    return;
+  }
   const app = isApp();
   if (app !== appMode) {
     appMode = app;
     if (app) clearPage();
     else fullScan = true;
   }
-  if (appMode) return;
-  document.documentElement.setAttribute(ACTIVE_ATTR, "");
+  if (appMode) {
+    dirty.clear();
+    return;
+  }
+  setMark(document.documentElement, ACTIVE_ATTR, true);
   setMark(document.documentElement, RECOLOR_ATTR, recolor);
-  if (markPlayers()) fullScan = true;
+  if (markPlayers(videos)) fullScan = true;
   const elements = scanTargets();
   if (!elements.length) return;
+  for (const el of elements) findShadow(el);
   const originals = originalColors(elements);
   const rootIndex = [document.body, document.documentElement].map((el) => elements.indexOf(el)).find((i) => {
     const bg = i >= 0 && parseColor(originals[i].background);
@@ -700,6 +777,9 @@ const OWN_STYLES = [PAGE_STYLE_ID, STILL_STYLE_ID, STYLE_ID];
 function onMutations(records) {
   let stylesGone = false;
   for (const record of records) {
+    // Players swap classes on every play, pause and hover. They are never
+    // painted, and a scan would hold up the click that caused the change.
+    if (record.target.closest?.(`[${PLAYER_ATTR}]`)) continue;
     if (record.type === "attributes") {
       if (record.target === document.documentElement && record.attributeName.startsWith("data-acrylicfox")) fullScan = true;
       dirty.add(record.target);
@@ -713,7 +793,22 @@ function onMutations(records) {
     insertPageStyle();
     fullScan = true;
   }
-  schedulePage();
+  if (fullScan || dirty.size) schedulePage();
+}
+
+// A video can get its size without any change to the page's elements.
+function onMedia() {
+  if (pageObserver) schedulePage();
+}
+document.addEventListener("loadedmetadata", onMedia, true);
+document.addEventListener("play", onMedia, true);
+if (window !== window.top) addEventListener("resize", onMedia);
+
+function stopWatching() {
+  pageObserver?.disconnect();
+  pageObserver = null;
+  dirty.clear();
+  forgetShadows(true);
 }
 
 function insertPageStyle() {
@@ -732,8 +827,7 @@ function applyPage(settings) {
   recolor = settings.textColor !== false;
   const style = document.getElementById(PAGE_STYLE_ID);
   if (!on) {
-    pageObserver?.disconnect();
-    pageObserver = null;
+    stopWatching();
     style?.remove();
     document.getElementById(STILL_STYLE_ID)?.remove();
     clearPage();

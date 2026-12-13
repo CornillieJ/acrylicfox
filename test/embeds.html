@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Acrylicfox embed test</title>
+<!-- Serve test/ with: python3 -m http.server 8799 --bind 127.0.0.1
+     The frames load from localhost, so they are cross-origin like real embeds. -->
+<style>
+  body { font: 16px system-ui; margin: 24px; background: #fff; color: #222; }
+  iframe, .box { display: block; width: 480px; height: 270px; border: 0; }
+</style>
+<h1>Embedded video</h1>
+<p>Player frame, playing: expect solid black bars.</p>
+<iframe id="playing" allowfullscreen></iframe>
+<p>Player frame before play, no video element yet: expect solid.</p>
+<iframe id="idle" allowfullscreen></iframe>
+<p>Player frame that hides its video in a shadow root: expect solid.</p>
+<iframe id="shadow" allowfullscreen></iframe>
+<p>Player in a closed shadow root on this page: expect solid.</p>
+<shadow-player id="shadow-player" class="box"></shadow-player>
+<p>Video with black bars on this page: expect solid.</p>
+<video id="plain" class="box" style="background:#000" muted></video>
+<p>Article frame with a small video: expect glass around the video.</p>
+<iframe id="article" allowfullscreen></iframe>
+<p>Ordinary frame: expect glass.</p>
+<iframe id="widget"></iframe>
+<script src="embeds.js"></script>
