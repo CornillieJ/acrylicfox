@@ -876,7 +876,10 @@ function stopWatching() {
 
 function insertPageStyle() {
   for (const [id, css, off] of [[PAGE_STYLE_ID, PAGE_CSS, false], [STILL_STYLE_ID, STILL_CSS, true]]) {
-    if (document.getElementById(id)) continue;
+    // After an add-on update, an open tab still has the old version's sheet.
+    const old = document.getElementById(id);
+    if (old?.textContent === css) continue;
+    old?.remove();
     const style = document.createElement("style");
     style.id = id;
     style.textContent = css;
