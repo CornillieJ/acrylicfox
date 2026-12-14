@@ -74,6 +74,17 @@ https://github.com/CornillieJ/acrylicfox/issues
 
 https://github.com/CornillieJ/acrylicfox
 
+## Version notes (1.0.2)
+
+- Tabs that were open during an add-on update now get the new styles without
+  a refresh.
+
+## Version notes (1.0.1)
+
+- Hovering, opening menus and other small changes react much faster on big
+  pages like YouTube: only the changed part is restyled, not the whole page.
+- New parts of a page get their glass sooner.
+
 ## Version notes (1.0.0)
 
 - Embedded video players (YouTube, Vimeo and others in a frame) stay solid,
