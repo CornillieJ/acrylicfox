@@ -174,7 +174,7 @@ pages the extension does the painting:
 - **Reads the original colours.** It switches its own rules off for a moment,
   reads every element's background, text, border and icon colours, and
   switches them back on. That all happens in 1 step, so the page never shows
-  half-changed.
+  half-changed. After a small change it only does this for the changed part.
 - **Paints the backgrounds.** The page itself gets the page key, every other
   background turns transparent, and surfaces that stood out in the original
   get a card shade, tint, field or popup key.
@@ -191,7 +191,7 @@ pages the extension does the painting:
   in a frame), also before you press play. A canvas that fills most of the window (a game, a 3D scene) means the
   page gets no glass at all.
 - **Keeps up with the page.** New elements and class changes are picked up
-  within half a second. Animated backgrounds are read again while they run.
+  within a moment: sooner when a scan is quick, at most about half a second. Animated backgrounds are read again while they run.
 
 </details>
 

@@ -32,6 +32,7 @@ const CLIP_ATTR = "data-acrylicfox-clip";
 const SCRIM_ATTR = "data-acrylicfox-scrim";
 const SAMPLE_ATTR = "data-acrylicfox-sample";
 const EMBED_ATTR = "data-acrylicfox-embed";
+const LIFT_ATTR = "data-acrylicfox-lift";
 const DIM_ATTR = "data-acrylicfox-dim";
 const LINE_ATTR = "data-acrylicfox-line";
 const LINE_VAR = "--acrylicfox-line";
@@ -61,7 +62,9 @@ const STILL_CSS = "*, *::before, *::after { transition: none !important; }";
 
 // Every marked rule has the same specificity, so the later one wins.
 const ON = `:root[${ACTIVE_ATTR}]`;
-const FREE = `:not(:where([${PLAYER_ATTR}], [${PLAYER_ATTR}] *))`;
+// Set for a moment on the elements a small scan reads, to see their own colours.
+const KEEP = `:not(:where([${LIFT_ATTR}]))`;
+const FREE = `:not(:where([${PLAYER_ATTR}], [${PLAYER_ATTR}] *, [${LIFT_ATTR}]))`;
 // Everything behind an open modal dims; the modal itself stays as it is.
 const OUTSIDE_MODAL = `:not(:where([${POPUP_ATTR}], [${POPUP_ATTR}] *, dialog:modal, dialog:modal *))`;
 // Lifted for a moment while an animated background is read.
@@ -78,26 +81,27 @@ ${RC} > body, ${RC} body *${FREE} { color: inherit !important; }
 ${ON} body *${FREE}${LIVE} { background-color: transparent !important; }
 ${ON} body *${FREE} { transition-property: opacity, transform, translate, scale, rotate, filter !important; }
 ${ON} div${FREE}::before, ${ON} div${FREE}::after { background-color: ${PAGE_KEY} !important; backdrop-filter: none !important; }
-${ON} [${BEFORE_ATTR}="paint"]::before { background: var(${BEFORE_VAR}) !important; opacity: 1 !important; filter: none !important; backdrop-filter: none !important; }
-${ON} [${AFTER_ATTR}="paint"]::after { background: var(${AFTER_VAR}) !important; opacity: 1 !important; filter: none !important; backdrop-filter: none !important; }
-${ON} [${BEFORE_ATTR}="clear"]::before, ${ON} [${AFTER_ATTR}="clear"]::after { background: none !important; backdrop-filter: none !important; }
-${RC} [${TEXT_ATTR}] { color: var(${TEXT_VAR}) !important; }
-${ON} [${CLIP_ATTR}] { text-shadow: none !important; }
-${RC} [${FILL_ATTR}] { fill: var(${FILL_VAR}) !important; }
-${RC} [${STROKE_ATTR}] { stroke: var(${STROKE_VAR}) !important; }
-${ON} [${BORDER_ATTR}] { border-width: 2px !important; border-color: var(${BORDER_VAR}) !important; }
-${ON} [${RING_ATTR}] { box-shadow: inset 0 0 0 2px var(${RING_VAR}) !important; }
-${ON} [${CARD_ATTR}]${LIVE} { background-color: var(${CARD_VAR}) !important; }
-${ON} [${LINE_ATTR}] { background-color: var(${LINE_VAR}) !important; }
-${ON} [${FLAT_ATTR}] { background-image: none !important; background-color: ${PAGE_KEY} !important; }
-${ON} [${FROST_ATTR}] { background: ${FROST_KEY} !important; }
-${ON} [${TINT_ATTR}]${LIVE} { background-image: none !important; background-color: var(${TINT_VAR}) !important; }
-${ON} [${FIELD_ATTR}] { background-image: none !important; background-color: ${FIELD_KEY} !important; }
-${ON} [${POPUP_ATTR}] { background-image: none !important; background-color: ${POPUP_KEY} !important; }
-${ON} [${SCRIM_ATTR}], ${ON} ::backdrop { background: transparent !important; backdrop-filter: none !important; }
+${ON} [${BEFORE_ATTR}="paint"]${KEEP}::before { background: var(${BEFORE_VAR}) !important; opacity: 1 !important; filter: none !important; backdrop-filter: none !important; }
+${ON} [${AFTER_ATTR}="paint"]${KEEP}::after { background: var(${AFTER_VAR}) !important; opacity: 1 !important; filter: none !important; backdrop-filter: none !important; }
+${ON} [${BEFORE_ATTR}="clear"]${KEEP}::before, ${ON} [${AFTER_ATTR}="clear"]${KEEP}::after { background: none !important; backdrop-filter: none !important; }
+${RC} [${TEXT_ATTR}]${KEEP} { color: var(${TEXT_VAR}) !important; }
+${ON} [${CLIP_ATTR}]${KEEP} { text-shadow: none !important; }
+${RC} [${FILL_ATTR}]${KEEP} { fill: var(${FILL_VAR}) !important; }
+${RC} [${STROKE_ATTR}]${KEEP} { stroke: var(${STROKE_VAR}) !important; }
+${ON} [${BORDER_ATTR}]${KEEP} { border-width: 2px !important; border-color: var(${BORDER_VAR}) !important; }
+${ON} [${RING_ATTR}]${KEEP} { box-shadow: inset 0 0 0 2px var(${RING_VAR}) !important; }
+${ON} [${CARD_ATTR}]${KEEP}${LIVE} { background-color: var(${CARD_VAR}) !important; }
+${ON} [${LINE_ATTR}]${KEEP} { background-color: var(${LINE_VAR}) !important; }
+${ON} [${FLAT_ATTR}]${KEEP} { background-image: none !important; background-color: ${PAGE_KEY} !important; }
+${ON} [${FROST_ATTR}]${KEEP} { background: ${FROST_KEY} !important; }
+${ON} [${TINT_ATTR}]${KEEP}${LIVE} { background-image: none !important; background-color: var(${TINT_VAR}) !important; }
+${ON} [${FIELD_ATTR}]${KEEP} { background-image: none !important; background-color: ${FIELD_KEY} !important; }
+${ON} [${POPUP_ATTR}]${KEEP} { background-image: none !important; background-color: ${POPUP_KEY} !important; }
+${ON} [${SCRIM_ATTR}]${KEEP}, ${ON} ::backdrop { background: transparent !important; backdrop-filter: none !important; }
 ${ON}[${DIM_ATTR}] body *${FREE}${OUTSIDE_MODAL} { -webkit-text-fill-color: rgb(from currentColor r g b / 0.45) !important; }
 ${ON}[${DIM_ATTR}] :is(img, svg, canvas, picture)${OUTSIDE_MODAL} { filter: brightness(0.45) !important; }
-${ON} :is([${CARD_ATTR}], [${FLAT_ATTR}], [${FROST_ATTR}], [${TINT_ATTR}], [${FIELD_ATTR}], [${POPUP_ATTR}]) { backdrop-filter: none !important; }
+${ON} :is([${CARD_ATTR}], [${FLAT_ATTR}], [${FROST_ATTR}], [${TINT_ATTR}], [${FIELD_ATTR}], [${POPUP_ATTR}])${KEEP} { backdrop-filter: none !important; }
+${ON} [${LIFT_ATTR}], ${ON} [${LIFT_ATTR}]::before, ${ON} [${LIFT_ATTR}]::after { transition: none !important; }
 `;
 
 // The shadow flips with the text: black behind light text, white behind dark
@@ -146,6 +150,7 @@ let pageObserver = null;
 let pagePending = false;
 let fullScan = true;
 let lastScan = -Infinity;
+let scanTime = 0;
 const dirty = new Set();
 // Per element: its original text colour. Kept between scans so a partial scan
 // still knows the parent's.
@@ -400,38 +405,87 @@ function borderColor(color) {
   return `rgb(255 255 255 / ${Math.min(c.a, 0.2)})`;
 }
 
+function readColors(el) {
+  const style = getComputedStyle(el);
+  const icon = el instanceof SVGElement;
+  return {
+    fill: icon ? style.fill : null,
+    stroke: icon ? style.stroke : null,
+    background: style.backgroundColor,
+    image: style.backgroundImage,
+    blur: style.backdropFilter.includes("blur("),
+    clip: style.backgroundClip === "text",
+    text: style.color,
+    border: style.borderTopColor,
+    before: pseudoStyle(el, "::before"),
+    after: pseudoStyle(el, "::after"),
+  };
+}
+
+function unforce(elements) {
+  const forced = elements.filter((el) => el.hasAttribute(FORCED_ATTR));
+  for (const el of forced) el.style.removeProperty("background-color");
+  return () => {
+    for (const el of forced) el.style.setProperty("background-color", expectedBackground(el), "important");
+  };
+}
+
 // The page rules wipe out the colours that told elements apart, so the
 // original colours are read with them switched off. It all happens inside 1
 // task, so the page never paints in between.
+let pageScheme = "normal";
 function originalColors(elements) {
   const sheet = document.getElementById(PAGE_STYLE_ID);
-  const forced = [...document.querySelectorAll(`[${FORCED_ATTR}]`)];
-  for (const el of forced) el.style.removeProperty("background-color");
+  const force = unforce([...document.querySelectorAll(`[${FORCED_ATTR}]`)]);
   const still = document.getElementById(STILL_STYLE_ID);
   if (still) still.disabled = false;
   sheet.disabled = true;
-  const colors = elements.map((el) => {
-    const style = getComputedStyle(el);
-    const icon = el instanceof SVGElement;
-    return {
-      fill: icon ? style.fill : null,
-      stroke: icon ? style.stroke : null,
-      background: style.backgroundColor,
-      image: style.backgroundImage,
-      blur: style.backdropFilter.includes("blur("),
-      clip: style.backgroundClip === "text",
-      text: style.color,
-      border: style.borderTopColor,
-      before: pseudoStyle(el, "::before"),
-      after: pseudoStyle(el, "::after"),
-    };
-  });
+  const colors = elements.map(readColors);
+  pageScheme = getComputedStyle(document.documentElement).colorScheme;
   sheet.disabled = false;
   // Reading a value makes Firefox restyle now, while transitions are still off.
   getComputedStyle(document.documentElement).color;
   if (still) still.disabled = true;
-  for (const el of forced) el.style.setProperty("background-color", expectedBackground(el), "important");
+  force();
   return colors;
+}
+
+// Switching the whole sheet restyles the whole page, which takes 100 ms or more
+// on YouTube. A small scan only takes the rules off the elements it reads, and
+// gives their parents the original values they inherit from.
+// Background only inherits where a site asks for it (Wikipedia's captions do).
+const INHERITED = [["background-color", "background"], ["color", "text"], ["fill", "fill"], ["stroke", "stroke"]];
+function liftedColors(elements) {
+  const lifted = new Set(elements);
+  const parents = new Set(elements.map((el) => el.parentElement).filter((el) => !lifted.has(el)));
+  const saved = [...parents].map((el) => {
+    const original = context.get(el);
+    const values = [["color-scheme", pageScheme], ...INHERITED.map(([prop, key]) => [prop, original[key]])];
+    return values.filter(([, value]) => value).map(([prop, value]) => {
+      const old = [el, prop, el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)];
+      el.style.setProperty(prop, value, "important");
+      return old;
+    });
+  });
+  const force = unforce(elements);
+  for (const el of elements) el.setAttribute(LIFT_ATTR, "");
+  const colors = elements.map(readColors);
+  for (const el of elements) el.removeAttribute(LIFT_ATTR);
+  for (const [el, prop, value, priority] of saved.flat()) {
+    if (value) el.style.setProperty(prop, value, priority);
+    else el.style.removeProperty(prop);
+  }
+  force();
+  return colors;
+}
+
+// Without the parent's original colours there is nothing to inherit from.
+function canLift(elements) {
+  if (elements.length > 1500) return false;
+  const scanned = new Set(elements);
+  return elements.every(
+    (el) => el !== document.documentElement && el !== document.body && (scanned.has(el.parentElement) || context.has(el.parentElement)),
+  );
 }
 
 function setVar(el, name, value) {
@@ -513,23 +567,29 @@ function findVideos() {
 // glass hole into it. The player is the highest box around a video that is
 // still about the video's size.
 function markPlayers(videos) {
-  let added = false;
   for (const video of videos) {
     const rect = video.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) continue;
     let root = video;
-    for (;;) {
-      const parent = root.parentElement ?? root.getRootNode().host;
-      if (!parent || parent === document.body || !sameSize(parent.getBoundingClientRect(), rect)) break;
-      root = parent;
+    if (rect.width < 1 || rect.height < 1) {
+      // Not showing yet (YouTube's hover preview): go by name, so the changes
+      // while it starts up don't each cause a scan.
+      root = video.closest('body [class*="player" i], body [id*="player" i]');
+      if (!root) continue;
+      const box = root.getBoundingClientRect();
+      if (box.width * box.height > innerWidth * innerHeight * 0.6) continue;
+    } else {
+      for (;;) {
+        const parent = root.parentElement ?? root.getRootNode().host;
+        if (!parent || parent === document.body || !sameSize(parent.getBoundingClientRect(), rect)) break;
+        root = parent;
+      }
     }
     // The page rules don't reach into a shadow root, so a mark there does nothing.
     if (root.getRootNode() === document && !root.hasAttribute(PLAYER_ATTR)) {
       root.setAttribute(PLAYER_ATTR, "");
-      added = true;
+      dirty.add(root);
     }
   }
-  return added;
 }
 
 // An embedded player is a page of its own: glass there would show through its
@@ -604,11 +664,18 @@ function markPage() {
   }
   setMark(document.documentElement, ACTIVE_ATTR, true);
   setMark(document.documentElement, RECOLOR_ATTR, recolor);
-  if (markPlayers(videos)) fullScan = true;
-  const elements = scanTargets();
-  if (!elements.length) return;
+  markPlayers(videos);
+  const elements = scanTargets().filter((el) => {
+    if (!el.closest(`[${PLAYER_ATTR}]`)) return true;
+    clearMarks(el);
+    return false;
+  });
+  if (!elements.length) {
+    pageObserver?.takeRecords();
+    return;
+  }
   for (const el of elements) findShadow(el);
-  const originals = originalColors(elements);
+  const originals = canLift(elements) ? liftedColors(elements) : originalColors(elements);
   const rootIndex = [document.body, document.documentElement].map((el) => elements.indexOf(el)).find((i) => {
     const bg = i >= 0 && parseColor(originals[i].background);
     return bg && bg.a >= 0.5;
@@ -626,12 +693,6 @@ function markPage() {
       hue: null,
     };
     const layer = parent.depth + 1;
-    if (el.closest(`[${PLAYER_ATTR}]`)) {
-      clearMarks(el);
-      context.set(el, parent);
-      return;
-    }
-
     // Opacity or a filter blends a key colour into one the shader can't
     // match, so those surfaces stay transparent. A running fade is left out:
     // it ends at full opacity.
@@ -709,6 +770,7 @@ function markPage() {
     setMark(el, POPUP_ATTR, popup);
     const surface = card || !!tint || popup || (!root && !!painted);
     context.set(el, {
+      background: original.background,
       text: original.text,
       fill: original.fill,
       stroke: original.stroke,
@@ -720,6 +782,7 @@ function markPage() {
   });
   forceBackgrounds(elements);
   updateDim();
+  scanTime = performance.now() - lastScan;
   // Drop the records of this scan's own changes, so it can't trigger itself.
   pageObserver?.takeRecords();
 }
@@ -743,7 +806,6 @@ function expectedBackground(el) {
 // beats it, so that is the fallback wherever the rules didn't take.
 function forceBackgrounds(elements) {
   for (const el of elements) {
-    if (el.closest(`[${PLAYER_ATTR}]`)) continue;
     const expected = expectedBackground(el);
     const forced = el.hasAttribute(FORCED_ATTR);
     if (!forced && getComputedStyle(el).backgroundColor === expected) continue;
@@ -755,7 +817,8 @@ function forceBackgrounds(elements) {
 }
 
 // The first scan runs straight away, so the page doesn't sit half-styled.
-// After that, changes are gathered and scanned at most every 400 ms.
+// After that, changes are gathered for a moment: short when scans are quick,
+// up to 400 ms when they are slow, so scanning never takes over the page.
 function schedulePage() {
   if (pagePending) return;
   pagePending = true;
@@ -763,8 +826,8 @@ function schedulePage() {
     requestAnimationFrame(markPage);
     return;
   }
-  const wait = Math.max(0, lastScan + 400 - performance.now());
-  setTimeout(() => requestIdleCallback(markPage, { timeout: 500 }), wait);
+  const wait = Math.max(0, lastScan + Math.min(400, Math.max(60, scanTime * 10)) - performance.now());
+  setTimeout(() => requestIdleCallback(markPage, { timeout: 200 }), wait);
 }
 
 // Inline style changes are left out: players rewrite them every frame, and
